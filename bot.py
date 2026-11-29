@@ -49,10 +49,13 @@ async def button_click(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 def main():
-    app = Application.builder().token(TOKEN).build()
+    # این خط برای جلوگیری از خطای رندر تنظیم شده است
+    app = Application.builder().token(TOKEN).updater(None).build()
+    
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("game", game))
     app.add_handler(CallbackQueryHandler(button_click))
+    
     app.run_webhook(
         listen="0.0.0.0",
         port=int(os.environ.get("PORT", 10000)),
