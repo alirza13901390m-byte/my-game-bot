@@ -406,12 +406,12 @@ async def set_kingdom(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # =====================================================================
 def main():
     app = Application.builder().token(TOKEN).build()
-    
+
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("setkingdom", set_kingdom))
     app.add_handler(CommandHandler("daily", daily_cmd))
     app.add_handler(CommandHandler("attack", attack_cmd))
-    
+
     app.add_handler(CallbackQueryHandler(main_menu, pattern="^menu_main$"))
     app.add_handler(CallbackQueryHandler(menu_buildings, pattern="^menu_b$"))
     app.add_handler(CallbackQueryHandler(menu_army, pattern="^menu_a$"))
@@ -419,16 +419,17 @@ def main():
     app.add_handler(CallbackQueryHandler(menu_market, pattern="^menu_m$"))
     app.add_handler(CallbackQueryHandler(menu_profile, pattern="^menu_p$"))
     app.add_handler(CallbackQueryHandler(top_players, pattern="^menu_t$"))
-    
+
     app.add_handler(CallbackQueryHandler(building_info, pattern="^info_"))
     app.add_handler(CallbackQueryHandler(upgrade, pattern="^upg_"))
     app.add_handler(CallbackQueryHandler(collect, pattern="^coll_"))
     app.add_handler(CallbackQueryHandler(train_troop, pattern="^tr_"))
     app.add_handler(CallbackQueryHandler(heal, pattern="^heal$"))
     app.add_handler(CallbackQueryHandler(buy_item, pattern="^buy_"))
-    app.add_handler(CallbackQueryHandler(pick_commander, pattern="^pick_cmd$")(set_commander, pattern="^setcmd_"))
+    app.add_handler(CallbackQueryHandler(pick_commander, pattern="^pick_cmd$"))
+    app.add_handler(CallbackQueryHandler(set_commander, pattern="^setcmd_"))
     app.add_handler(CallbackQueryHandler(daily_cmd, pattern="^daily$"))
-    
+
     app.run_webhook(
         listen="0.0.0.0",
         port=int(os.environ.get("PORT", 10000)),
@@ -438,4 +439,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    app.add_handler(CallbackQueryHandler(se
