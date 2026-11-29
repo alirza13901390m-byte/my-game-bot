@@ -4,6 +4,7 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, ContextTypes
 
 TOKEN = os.environ.get("BOT_TOKEN")
+PORT = int(os.environ.get("PORT", 10000))
 RENDER_URL = os.environ.get("RENDER_EXTERNAL_URL")
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -49,8 +50,7 @@ async def button_click(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 def main():
-    # این خط برای جلوگیری از خطای رندر تنظیم شده است
-    app = Application.builder().token(TOKEN).updater(None).build()
+    app = Application.builder().token(TOKEN).build()
     
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("game", game))
@@ -58,7 +58,7 @@ def main():
     
     app.run_webhook(
         listen="0.0.0.0",
-        port=int(os.environ.get("PORT", 10000)),
+        port=PORT,
         url_path="webhook",
         webhook_url=f"{RENDER_URL}/webhook"
     )
