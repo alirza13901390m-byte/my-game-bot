@@ -4,8 +4,15 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, ContextTypes
 
 TOKEN = os.environ.get("BOT_TOKEN")
-PORT = int(os.environ.get("PORT", 10000))
 RENDER_URL = os.environ.get("RENDER_EXTERNAL_URL")
+
+# --- لینک عکس‌ها ---
+# در صورت تمایل می‌توانید این لینک‌ها را با عکس‌های دلخواه خود جایگزین کنید
+IMAGES = {
+    "rock": "https://raw.githubusercontent.com/Tehos/rock-paper-scissors-game/main/images/rock.png",
+    "paper": "https://raw.githubusercontent.com/Tehos/rock-paper-scissors-game/main/images/paper.png",
+    "scissors": "https://raw.githubusercontent.com/Tehos/rock-paper-scissors-game/main/images/scissors.png"
+}
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
@@ -27,12 +34,12 @@ async def game(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def button_click(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
+
     user_choice = query.data
     bot_choice = random.choice(["rock", "paper", "scissors"])
-    names = {"rock": "🪨 سنگ", "paper": "📄 کاغذ", "scissors": "✂️ قیچی"}
-    user_fa = names[user_choice]
-    bot_fa = names[bot_choice]
 
+    names = {"rock": "سنگ 🪨", "paper": "کاغذ 📄", "scissors": "قیچی ✂️"}
+    
     if user_choice == bot_choice:
         result = "مساوی شد! 🤝"
     elif (user_choice == "rock" and bot_choice == "scissors") or \
@@ -42,10 +49,37 @@ async def button_click(update: Update, context: ContextTypes.DEFAULT_TYPE):
     else:
         result = "من بردم! 🤖"
 
-    await query.edit_message_text(
-        text=f"تو: {user_fa}\n"
-             f"من: {bot_fa}\n\n"
-             f"نتیجه: {result}\n\n"
+    # ۱. فرستادن عکس انتخاب کاربر
+    try:
+        await context.bot.send_photo(
+            chat_id=query.message.chat_id,
+            photo=IMAGES[user_choice],
+            caption=f"انتخاب تو: {names[user_choice]}"
+        )
+    except Exception:
+        # اگر لینک عکس مشکل داشت، به جای آن پیام متنی می‌فرستیم
+        await context.bot.send_message(
+            chat_id=query.message.chat_id,
+            text=f"انتخاب تو: {names[user_choice]}"
+        )
+
+    # ۲. فرستادن عکس انتخاب بات
+    try:
+        await context.bot.send_photo(
+            chat_id=query.message.chat_id,
+            photo=IMAGES[bot_choice],
+            caption=f"انتخاب من: {names[bot_choice]}"
+        )
+    except Exception:
+        await context.bot.send_message(
+            chat_id=query.message.chat_id,
+            text=f"انتخاب من: {names[bot_choice]}"
+        )
+
+    # ۳. فرستادن نتیجه نهایی
+    await context.bot.send_message(
+        chat_id=query.message.chat_id,
+        text=f"نتیجه: {result}\n\n"
              "برای بازی دوباره /game رو بزن."
     )
 
@@ -58,7 +92,7 @@ def main():
     
     app.run_webhook(
         listen="0.0.0.0",
-        port=PORT,
+        port=int(os.environ.get("PORT", 10000)),
         url_path="webhook",
         webhook_url=f"{RENDER_URL}/webhook"
     )
