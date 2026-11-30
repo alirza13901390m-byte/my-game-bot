@@ -1,44 +1,52 @@
 import os
 import time
-import random
-import re
+import math
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, filters, ContextTypes
+from telegram.ext import Application, CommandHandler, CallbackQueryHandler, ContextTypes
 
 TOKEN = os.environ.get("BOT_TOKEN")
 RENDER_URL = os.environ.get("RENDER_EXTERNAL_URL")
-
 ADMIN_ID = "8461453111" # آیدی مالک
 
 # =====================================================================
-# 🌟 تنظیمات بازی
+# ⚙️ بخش تنظیمات ساختمان‌ها (برای توسعه‌های بعدی اینجا رو تغییر بده)
 # =====================================================================
-BUILDINGS = {
-    "قلعه": {"name": "قلعه جمشید 🏰", "max": 30},
-    "کالج": {"name": "فرهنگستان (کالج) 🧪", "max": 30},
-    "پادگان": {"name": "پادگان (پیاده‌نظام) ⚔️", "max": 30},
-    "اصطبل": {"name": "اصطبل (سواره‌نظام) 🐎", "max": 30},
-    "میدان تیر": {"name": "میدان تیر (کمانداران) 🏹", "max": 30},
-    "کارخانه": {"name": "کارخانه ارابه (محاصره) 🪨", "max": 30},
-    "بیمارستان": {"name": "بیمارستان 🏥", "max": 30},
+BUILDINGS_DATA = {
+    # --- گروه اول: فرماندهی و نظامی ---
+    "castle": {"name": "قلعه سلطنتی 🏰", "cat": "main", "max": 30, "req": None},
+    "barracks": {"name": "سربازخانه ⚔️", "cat": "military", "max": 30, "req": 1},
+    "archery": {"name": "میدان کمانداران 🏹", "cat": "military", "max": 30, "req": 1},
+    "stable": {"name": "اصطبل سلطنتی 🐎", "cat": "military", "max": 30, "req": 3},
+    "siege": {"name": "کارگاه محاصره 🪨", "cat": "military", "max": 30, "req": 5},
+    # --- گروه دوم: اقتصادی ---
+    "lumber": {"name": "چوب‌بری 🪵", "cat": "economy", "max": 30, "req": 1},
+    "iron_mine": {"name": "معدن آهن ⛓️", "cat": "economy", "max": 30, "req": 1},
+    "farm": {"name": "مزرعه 🌾", "cat": "economy", "max": 30, "req": 1},
+    "silver_mine": {"name": "معدن نقره 🪙", "cat": "economy", "max": 30, "req": 2},
+    "warehouse": {"name": "انبار سلطنتی 📦", "cat": "economy", "max": 30, "req": 2},
+    # --- گروه سوم: دفاعی ---
+    "wall": {"name": "دیوار قلعه 🧱", "cat": "defense", "max": 30, "req": 1},
+    "watchtower": {"name": "برج دیده‌بانی 🗼", "cat": "defense", "max": 30, "req": 2},
+    "traps": {"name": "کارگاه تله‌سازی 🕳️", "cat": "defense", "max": 30, "req": 3},
+    # --- گروه چهارم: علمی و سلطنتی ---
+    "academy": {"name": "آکادمی سلطنتی 📚", "cat": "royal", "max": 30, "req": 2},
+    "embassy": {"name": "سفارت‌خانه 🤝", "cat": "royal", "max": 30, "req": 4},
+    "war_hall": {"name": "تالار جنگ 🗺️", "cat": "royal", "max": 30, "req": 6},
+    "hospital": {"name": "بیمارستان 🏥", "cat": "royal", "max": 30, "req": 3},
+    # --- گروه پنجم: ویژه ---
+    "blacksmith": {"name": "آهنگری سلطنتی 🔨", "cat": "special", "max": 30, "req": 4},
+    "heroes_square": {"name": "میدان قهرمانان 🧙", "cat": "special", "max": 30, "req": 5},
+    "treasury": {"name": "خزانه سلطنتی 💎", "cat": "special", "max": 30, "req": 5},
 }
 
-TROOPS = {
-    "گارد جاویدان": {"icon": "🛡️", "cost": {"غذا": 50, "چوب": 20}, "power": 10},
-    "شمشیرزن": {"icon": "🗡️", "cost": {"غذا": 30, "آهن": 10}, "power": 15},
-    "آرش کماندار": {"icon": "🏹", "cost": {"غذا": 40, "چوب": 30}, "power": 20},
-    "سوار سیاوش": {"icon": "🐎", "cost": {"غذا": 80, "آهن": 20}, "power": 30},
-    "منجنیق": {"icon": "🪨", "cost": {"چوب": 100, "سنگ": 50}, "power": 50},
+CATEGORIES = {
+    "main": "🏰 فرماندهی",
+    "military": "⚔️ ساختمان‌های نظامی",
+    "economy": "🌾 ساختمان‌های اقتصادی",
+    "defense": "🛡️ ساختمان‌های دفاعی",
+    "royal": "📚 علمی و سلطنتی",
+    "special": "✨ ساختمان‌های ویژه"
 }
-
-RESOURCE_BUILDINGS = {
-    "الوارگاه": {"name": "الوارگاه 🪵", "res_key": "چوب", "icon": "🪵"},
-    "معدن سنگ": {"name": "معدن سنگ 🪨", "res_key": "سنگ", "icon": "🪨"},
-    "مزرعه": {"name": "مزرعه 🌾", "res_key": "غذا", "icon": "🌾"},
-    "معدن طلا": {"name": "معدن طلا 💰", "res_key": "طلا", "icon": "💰"},
-    "معدن آهن": {"name": "معدن آهن ⛓️", "res_key": "آهن", "icon": "⛓️"},
-}
-BASE_INCOME_PER_HOUR = 200
 
 # =====================================================================
 # 💾 دیتابیس موقت
@@ -48,326 +56,191 @@ users_db = {}
 def get_user(user_id, name="فرمانروا"):
     uid = str(user_id)
     if uid not in users_db:
+        # ساخت حساب جدید
         users_db[uid] = {
-            "id": uid,
             "name": name,
-            "res": {"طلا": 5000, "غذا": 2000, "چوب": 2000, "سنگ": 1000, "آهن": 1000},
-            "b_levels": {k: 1 for k in BUILDINGS},
-            "army": {k: 0 for k in TROOPS},
-            "research": {"اقتصاد": 0, "نظامی": 0, "منابع": 0},
-            "shield_end": time.time() + (8 * 86400), # 8 روز سپر اولیه
-            "income_lvls": {k: 1 for k in RESOURCE_BUILDINGS}, # لول منابع
-            "last_income_collect": time.time(), # تایمر برداشت درآمد
-            "banned": False
+            "kingdom": "پادشاهی ناشناس",
+            "res": {"wood": 10000, "iron": 5000, "food": 10000, "silver": 5000},
+            "buildings": {k: {"lvl": 1, "upg_end": 0} for k in BUILDINGS_DATA}
         }
+        # دسترسی ادمین برای تست
         if uid == ADMIN_ID:
-            for b in users_db[uid]["b_levels"]: users_db[uid]["b_levels"][b] = 30
-            for i in users_db[uid]["income_lvls"]: users_db[uid]["income_lvls"][i] = 30
-            users_db[uid]["res"] = {"طلا": 9999999, "غذا": 9999999, "چوب": 9999999, "سنگ": 9999999, "آهن": 9999999}
-            users_db[uid]["shield_end"] = time.time() + (999 * 86400)
+            users_db[uid]["res"] = {"wood": 9999999, "iron": 9999999, "food": 9999999, "silver": 9999999}
+            for b in users_db[uid]["buildings"]: users_db[uid]["buildings"][b]["lvl"] = 30
     return users_db[uid]
 
-def format_time(s):
-    if s <= 0: return "آماده"
-    m, s = divmod(int(s), 60)
+def format_time(seconds):
+    if seconds <= 0: return "آماده"
+    m, s = divmod(int(seconds), 60)
     h, m = divmod(m, 60)
     d, h = divmod(h, 24)
     if d: return f"{d} روز و {h} ساعت"
-    if h: return f"{h} ساعت {m} دقیقه"
-    if m: return f"{m} دقیقه {s} ثانیه"
+    if h: return f"{h} ساعت و {m} دقیقه"
+    if m: return f"{m} دقیقه"
     return f"{s} ثانیه"
 
-# =====================================================================
-# 🎮 منوها
-# =====================================================================
-async def main_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user_id = str(update.effective_user.id)
-    if user_id in users_db and users_db[user_id]["banned"]:
-        await update.message.reply_text("⛔ شما توسط مدیریت از بازی بن شده‌اید!")
-        return
+def get_upgrade_cost(level):
+    """محاسبه هزینه ارتقا بر اساس سطح"""
+    # فرمول ساده: هزینه = 500 * (سطح^1.5)
+    base = int(500 * (level ** 1.5))
+    return {"wood": base, "iron": base, "silver": base // 2}
 
-    keyboard = [
-        [InlineKeyboardButton("🏰 قلعه", callback_data="menu_castle"), InlineKeyboardButton("🧪 کالج", callback_data="menu_college")],
-        [InlineKeyboardButton("⚔️ آموزشگاه ارتش", callback_data="menu_army"), InlineKeyboardButton("🌾 منابع", callback_data="menu_res")],
-        [InlineKeyboardButton("💰 کسب درآمد", callback_data="menu_income")],
-        [InlineKeyboardButton("👤 پروفایل", callback_data="menu_profile")]
-    ]
-    text = "👑 **به امپراتوری ایران‌شهر خوش آمدید!**\nبرای بازی از دکمه‌ها استفاده کنید یا کلمات (قلعه، کالج، آموزشگاه، منابع، درآمد، پروفایل) را تایپ کنید:"
-    
-    if update.callback_query:
-        await update.callback_query.answer()
-        await update.callback_query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
-    else:
-        await update.message.reply_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
+def get_upgrade_time(level):
+    """محاسبه زمان ارتقا (بر اساس ثانیه)"""
+    # سطح 1: 2 دقیقه، سطح 10: 2 ساعت، سطح 20: 1 روز، سطح 30: 7 روز
+    if level <= 5: return (level * 60) 
+    elif level <= 10: return (level * 600)
+    elif level <= 20: return (level * 3600)
+    else: return (level * 86400)
 
-async def menu_castle(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    if query: await query.answer()
-    user = get_user(query.from_user.id if query else update.effective_user.id)
-    
-    lvl = user["b_levels"]["قلعه"]
-    cost_gold, cost_stone = 500 * lvl, 200 * lvl
-    
-    text = f"🏰 **{BUILDINGS['قلعه']['name']}**\nسطح فعلی: {lvl}\n"
-    if lvl >= 30:
-        text += "حداکثر سطح! 🎉"
-        keyboard = [[InlineKeyboardButton("🔙 بازگشت", callback_data="menu_main")]]
-    else:
-        text += f"هزینه ارتقا به {lvl+1}:\n💰 {cost_gold} طلا | 🪨 {cost_stone} سنگ\n⏱ زمان: {format_time(lvl * 120)}"
-        keyboard = [[InlineKeyboardButton("⬆️ ارتقای قلعه", callback_data="up_castle")], [InlineKeyboardButton("🔙 بازگشت", callback_data="menu_main")]]
-    
-    if query: await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
-    else: await update.message.reply_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
-
-async def menu_college(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    if query: await query.answer()
-    user = get_user(query.from_user.id if query else update.effective_user.id)
-    
-    keyboard = [
-        [InlineKeyboardButton(f"📈 اقتصاد (لول {user['research']['اقتصاد']})", callback_data="res_اقتصاد")],
-        [InlineKeyboardButton(f"⚔️ نظامی (لول {user['research']['نظامی']})", callback_data="res_نظامی")],
-        [InlineKeyboardButton("🔙 بازگشت", callback_data="menu_main")]
-    ]
-    text = f"🧪 **کالج (سطح {user['b_levels']['کالج']})**\nشاخه تحقیق را انتخاب کنید:"
-    if query: await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
-    else: await update.message.reply_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
-
-async def menu_army(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    if query: await query.answer()
-    keyboard = [[InlineKeyboardButton(f"{t_info['icon']} {t_name}", callback_data=f"train_{t_name}")] for t_name, t_info in TROOPS.items()]
-    keyboard.append([InlineKeyboardButton("🔙 بازگشت", callback_data="menu_main")])
-    text = "⚔️ **آموزشگاه ارتش**\nنیروی مورد نظر را بسازید:"
-    if query: await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
-    else: await update.message.reply_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
-
-async def menu_resources(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    if query: await query.answer()
-    user = get_user(query.from_user.id if query else update.effective_user.id)
-    text = f"🌾 **منابع شما**\n\n💰 طلا: {int(user['res']['طلا'])}\n🌾 غذا: {int(user['res']['غذا'])}\n🪵 چوب: {int(user['res']['چوب'])}\n🪨 سنگ: {int(user['res']['سنگ'])}\n⛓️ آهن: {int(user['res']['آهن'])}"
-    keyboard = [[InlineKeyboardButton("🔙 بازگشت", callback_data="menu_main")]]
-    if query: await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
-    else: await update.message.reply_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
-
-async def menu_income(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    if query: await query.answer()
-    user = get_user(query.from_user.id if query else update.effective_user.id)
-    
-    text = "💰 **سیستم کسب درآمد دستی**\n\n"
-    text += "هرچه سطح منابع بیشتر شود، درآمد ساعتی بیشتر می‌شود.\n"
-    text += "برای دریافت، دکمه برداشت را بزنید!\n\n"
-    
-    keyboard = []
-    for res_b, b_info in RESOURCE_BUILDINGS.items():
-        lvl = user["income_lvls"][res_b]
-        income = BASE_INCOME_PER_HOUR * lvl
-        keyboard.append([InlineKeyboardButton(f"{b_info['icon']} {res_b} (لول {lvl}) - {income}/ساعت", callback_data=f"inc_lvl_{res_b}")])
-        
-    keyboard.append([InlineKeyboardButton("🖐️ برداشت همه درآمدها", callback_data="collect_all_inc")])
-    keyboard.append([InlineKeyboardButton("🔙 بازگشت", callback_data="menu_main")])
-    
-    if query: await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
-    else: await update.message.reply_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
-
-async def menu_profile(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    if query: await query.answer()
-    user = get_user(query.from_user.id if query else update.effective_user.id)
-    
-    shield_time = user["shield_end"] - time.time()
-    shield_text = f"🛡️ سپر صلح: {format_time(shield_time)}" if shield_time > 0 else "🛡️ سپر صلح: ندارد"
-    
-    text = f"👤 **پروفایل شما**\n\n🆔 آیدی شما (برای حمله دوستان): `{user['id']}`\n{shield_text}\n\n"
-    text += "**ارتش شما:**\n"
-    for t, c in user["army"].items():
-        if c > 0: text += f"{TROOPS[t]['icon']} {t}: {c}\n"
-        
-    keyboard = [[InlineKeyboardButton("🔙 بازگشت", callback_data="menu_main")]]
-    if query: await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
-    else: await update.message.reply_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
-
-# =====================================================================
-# ⚙️ منطق بازی (ارتقا، آموزش، برداشت)
-# =====================================================================
-async def upgrade_action(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    user = get_user(query.from_user.id)
-    
-    if query.data == "up_castle":
-        lvl = user["b_levels"]["قلعه"]
-        cost_gold, cost_stone = 500 * lvl, 200 * lvl
-        if user["res"]["طلا"] >= cost_gold and user["res"]["سنگ"] >= cost_stone:
-            user["res"]["طلا"] -= cost_gold; user["res"]["سنگ"] -= cost_stone
-            user["b_levels"]["قلعه"] += 1
-            await query.answer(f"✅ قلعه به سطح {lvl+1} ارتقا یافت!", show_alert=True)
-        else: await query.answer("❌ منابع کافی نیست!", show_alert=True)
-        await menu_castle(update, context)
-
-    elif query.data.startswith("res_"):
-        branch = query.data.replace("res_", "")
-        current_lvl = user["research"][branch]
-        cost = 1000 * (current_lvl + 1)
-        if user["res"]["طلا"] >= cost:
-            user["res"]["طلا"] -= cost; user["research"][branch] += 1
-            await query.answer(f"✅ تحقیق {branch} به سطح {current_lvl+1} رسید!", show_alert=True)
-        else: await query.answer("❌ طلا کافی نیست!", show_alert=True)
-        await menu_college(update, context)
-
-    elif query.data.startswith("train_"):
-        t_name = query.data.replace("train_", "")
-        t_info = TROOPS[t_name]
-        can_afford = all(user["res"].get(k, 0) >= v for k, v in t_info["cost"].items())
-        if can_afford:
-            for k, v in t_info["cost"].items(): user["res"][k] -= v
-            user["army"][t_name] += 1
-            await query.answer(f"✅ یک {t_name} آموزش دید!", show_alert=True)
-        else: await query.answer("❌ منابع کافی نیست!", show_alert=True)
-
-async def upgrade_income_building(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    user = get_user(query.from_user.id)
-    res_b = query.data.replace("inc_lvl_", "")
-    current_lvl = user["income_lvls"][res_b]
-    cost_gold = 1000 * current_lvl
-    
-    if user["res"]["طلا"] >= cost_gold:
-        user["res"]["طلا"] -= cost_gold
-        user["income_lvls"][res_b] += 1
-        await query.answer(f"✅ {res_b} به لول {current_lvl+1} ارتقا یافت!", show_alert=True)
-    else:
-        await query.answer(f"❌ نیاز به {cost_gold} طلا دارید!", show_alert=True)
-    await menu_income(update, context)
-
-async def collect_all_income(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    user = get_user(query.from_user.id)
-    
+def check_upgrades(user):
+    """چک کردن اینکه آیا زمان ارتقا تمام شده یا نه"""
     now = time.time()
-    time_passed_sec = now - user["last_income_collect"]
-    
-    if time_passed_sec < 60:
-        await query.answer("⏳ برای برداشت درآمد، کمی صبر کنید (حداقل ۱ دقیقه)!", show_alert=True)
-        return
-
-    time_passed_hours = time_passed_sec / 3600.0
-    total_collected_text = ""
-
-    for res_b, b_info in RESOURCE_BUILDINGS.items():
-        lvl = user["income_lvls"][res_b]
-        amount = int(BASE_INCOME_PER_HOUR * lvl * time_passed_hours)
-        if amount > 0:
-            user["res"][b_info["res_key"]] += amount
-            total_collected_text += f"{b_info['icon']} {amount} {b_info['res_key']}\n"
-
-    user["last_income_collect"] = now
-    
-    if total_collected_text:
-        await query.message.reply_text(f"✅ **برداشت دستی با موفقیت انجام شد:**\n\n{total_collected_text}")
-    else:
-        await query.answer("هنوز درآمدی تولید نشده!", show_alert=True)
-    
-    await menu_income(update, context)
+    for b_key, b_data in user["buildings"].items():
+        if b_data["upg_end"] > 0 and now >= b_data["upg_end"]:
+            b_data["lvl"] += 1
+            b_data["upg_end"] = 0 # ریست تایمر
 
 # =====================================================================
-# ⚔️ سیستم حمله (PvP) و پنل مدیریت
+# 🎮 رابط کاربری (منوها)
 # =====================================================================
-async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    text = update.message.text.strip()
-    user_id = str(update.effective_user.id)
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    get_user(update.effective_user.id, update.effective_user.first_name)
+    await main_menu(update, context)
+
+async def main_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    if query: await query.answer()
     
-    if user_id in users_db and users_db[user_id]["banned"]:
-        await update.message.reply_text("⛔ شما توسط مدیریت بن شده‌اید و نمی‌توانید بازی کنید.")
-        return
-
-    if text in ["منو", "شروع", "/start", "استارت"]: await main_menu(update, context)
-    elif text in ["قلعه", "ارتقا"]: await menu_castle(update, context)
-    elif text == "کالج": await menu_college(update, context)
-    elif text in ["آموزشگاه", "ارتش"]: await menu_army(update, context)
-    elif text in ["منابع", "اقتصاد"]: await menu_resources(update, context)
-    elif text in ["درآمد", "کسب درآمد"]: await menu_income(update, context)
-    elif text in ["پروفایل", "آیدی"]: await menu_profile(update, context)
-    elif text in ["پنل مدیریت", "/admin"] and user_id == ADMIN_ID: await show_admin_panel(update, context)
-    elif text.startswith("حمله"):
-        match = re.search(r'حمله\s+(\d+)', text)
-        if not match:
-            await update.message.reply_text("❌ فرمت اشتباه است. بنویسید: `حمله 123456789`", parse_mode="Markdown")
-            return
-        await perform_attack(update, user_id, match.group(1))
-    else:
-        await update.message.reply_text("❓ متوجه نشدم. دستورات: (منو، قلعه، کالج، آموزشگاه، منابع، درآمد، پروفایل، حمله [آیدی])")
-
-async def perform_attack(update: Update, attacker_id, target_id):
-    attacker = get_user(attacker_id)
-    if target_id == attacker_id: return await update.message.reply_text("❌ نمی‌توانی به خودت حمله کنی!")
-    if target_id not in users_db: return await update.message.reply_text("❌ این کاربر وجود ندارد یا بازی نکرده است.")
-        
-    defender = users_db[target_id]
-    if defender["shield_end"] > time.time():
-        return await update.message.reply_text(f"🛡️ حریف سپر صلح دارد! زمان: {format_time(defender['shield_end'] - time.time())}")
-
-    atk_power = sum(attacker["army"][t] * TROOPS[t]["power"] for t in attacker["army"])
-    def_power = sum(defender["army"][t] * TROOPS[t]["power"] for t in defender["army"])
+    user_id = query.from_user.id if query else update.effective_user.id
+    user = get_user(user_id)
+    check_upgrades(user) # آپدیت خودکار ساختمان‌های تموم شده
     
-    if atk_power == 0: return await update.message.reply_text("❌ شما هیچ ارتشی ندارید!")
-        
-    win_chance = atk_power / (atk_power + def_power + 1)
-    if random.random() < win_chance:
-        loot_gold = int(defender["res"]["طلا"] * 0.1)
-        attacker["res"]["طلا"] += loot_gold
-        defender["res"]["طلا"] -= loot_gold
-        await update.message.reply_text(f"⚔️ **پیروزی!**\nقدرت شما: {atk_power} | دشمن: {def_power}\n💰 غارت: {loot_gold} طلا")
-        try: await context.bot.send_message(int(target_id), "🚨 **هشدار!** به پادشاهی شما حمله شد و شکست خوردید!")
-        except: pass
-    else:
-        injured = int(attacker["army"].get("گارد جاویدان", 0) * 0.2)
-        if injured > 0: attacker["army"]["گارد جاویدان"] -= injured
-        await update.message.reply_text(f"💀 **شکست!**\nقدرت شما: {atk_power} | دشمن: {def_power}\nشما {injured} سرباز از دست دادید.")
-
-async def show_admin_panel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    text = "👑 **پنل مدیریت**\nبرای بن/آنبن کلیک کنید:"
-    keyboard = []
-    for uid, data in users_db.items():
-        if uid == ADMIN_ID: continue
-        status = "🔴 بن" if data["banned"] else "🟢 فعال"
-        keyboard.append([InlineKeyboardButton(f"{status} | {data.get('name', 'ناشناس')} ({uid})", callback_data=f"ban_{uid}")])
-        
-    if update.callback_query: await update.callback_query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
+    text = (
+        f"👑 **پادشاهی:** {user['kingdom']}\n\n"
+        f"🪵 چوب: {int(user['res']['wood']):,} | ⛓️ آهن: {int(user['res']['iron']):,}\n"
+        f"🌾 غذا: {int(user['res']['food']):,} | 🪙 نقره: {int(user['res']['silver']):,}\n\n"
+        "🏗️ **برای مدیریت قلعه و ساختمان‌ها یکی از دسته‌های زیر را انتخاب کنید:**"
+    )
+    
+    keyboard = [
+        [InlineKeyboardButton(CATEGORIES["main"], callback_data="cat_main")],
+        [InlineKeyboardButton(CATEGORIES["military"], callback_data="cat_military"), InlineKeyboardButton(CATEGORIES["economy"], callback_data="cat_economy")],
+        [InlineKeyboardButton(CATEGORIES["defense"], callback_data="cat_defense"), InlineKeyboardButton(CATEGORIES["royal"], callback_data="cat_royal")],
+        [InlineKeyboardButton(CATEGORIES["special"], callback_data="cat_special")]
+    ]
+    
+    if query: await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
     else: await update.message.reply_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
 
-async def toggle_ban(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query; await query.answer()
-    target_uid = query.data.replace("ban_", "")
-    if target_uid in users_db:
-        users_db[target_uid]["banned"] = not users_db[target_uid]["banned"]
-        status = "بن شد" if users_db[target_uid]["banned"] else "آنبن شد"
-        await query.answer(f"کاربر {status}!", show_alert=True)
-    await show_admin_panel(update, context)
+async def show_category(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    cat_key = query.data.replace("cat_", "")
+    
+    keyboard = []
+    for b_key, b_data in BUILDINGS_DATA.items():
+        if b_data["cat"] == cat_key:
+            user = get_user(query.from_user.id)
+            lvl = user["buildings"][b_key]["lvl"]
+            keyboard.append([InlineKeyboardButton(f"{b_data['name']} - سطح {lvl}", callback_data=f"info_{b_key}")])
+            
+    keyboard.append([InlineKeyboardButton("🔙 بازگشت به منوی اصلی", callback_data="main_menu")])
+    await query.edit_message_text(f"📂 **{CATEGORIES[cat_key]}**\nیک ساختمان را انتخاب کنید:", reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
+
+async def building_info(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    
+    b_key = query.data.replace("info_", "")
+    b_info = BUILDINGS_DATA[b_key]
+    user = get_user(query.from_user.id)
+    check_upgrades(user)
+    b_data = user["buildings"][b_key]
+    
+    lvl = b_data["lvl"]
+    castle_lvl = user["buildings"]["castle"]["lvl"]
+    
+    text = f"🏰 **{b_info['name']}**\n\n"
+    text += f"سطح فعلی: **{lvl}** (حداکثر {b_info['max']})\n\n"
+    
+    keyboard = []
+    
+    # ۱. اگر در حال ارتقا بود
+    if b_data["upg_end"] > time.time():
+        remaining = b_data["upg_end"] - time.time()
+        text += f"⏳ **در حال ارتقا به سطح {lvl+1}...**\nزمان باقی‌مانده: {format_time(remaining)}"
+    
+    # ۲. اگر آماده ارتقا بود
+    else:
+        if lvl >= b_info["max"]:
+            text += "🎉 این ساختمان به حداکثر سطح رسیده است."
+        elif lvl >= castle_lvl and b_key != "castle":
+            text += "⚠️ **محدودیت:** سطح این ساختمان نمی‌تواند از سطح قلعه سلطنتی بیشتر شود!\nابتدا قلعه را ارتقا دهید."
+        elif lvl < b_info["req"] and b_key != "castle":
+            text += f"🔒 **قفل:** برای ارتقای این ساختمان، ابتدا قلعه را به سطح {b_info['req']} برسانید."
+        else:
+            cost = get_upgrade_cost(lvl)
+            upg_time = get_upgrade_time(lvl)
+            
+            text += f"💰 **هزینه ارتقا به سطح {lvl+1}:**\n"
+            text += f"🪵 {cost['wood']:,} چوب | ⛓️ {cost['iron']:,} آهن | 🪙 {cost['silver']:,} نقره\n"
+            text += f"⏱ زمان ساخت: {format_time(upg_time)}\n\n"
+            
+            # چک کردن منابع
+            has_res = (user["res"]["wood"] >= cost["wood"] and 
+                       user["res"]["iron"] >= cost["iron"] and 
+                       user["res"]["silver"] >= cost["silver"])
+                       
+            if has_res:
+                keyboard.append([InlineKeyboardButton("🔨 شروع ارتقا", callback_data=f"upg_{b_key}")])
+            else:
+                text += "❌ **منابع کافی نیست!**"
+
+    # دکمه بازگشت به دسته بندی خودش
+    keyboard.append([InlineKeyboardButton("🔙 بازگشت", callback_data=f"cat_{b_info['cat']}")])
+    
+    await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
+
+async def do_upgrade(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    b_key = query.data.replace("upg_", "")
+    user = get_user(query.from_user.id)
+    b_data = user["buildings"][b_key]
+    lvl = b_data["lvl"]
+    
+    cost = get_upgrade_cost(lvl)
+    
+    if (user["res"]["wood"] >= cost["wood"] and user["res"]["iron"] >= cost["iron"] and user["res"]["silver"] >= cost["silver"]):
+        # کسر منابع
+        user["res"]["wood"] -= cost["wood"]
+        user["res"]["iron"] -= cost["iron"]
+        user["res"]["silver"] -= cost["silver"]
+        
+        # ثبت زمان پایان
+        upg_time = get_upgrade_time(lvl)
+        b_data["upg_end"] = time.time() + upg_time
+        
+        await query.answer("✅ ارتقا با موفقیت آغاز شد!", show_alert=True)
+    else:
+        await query.answer("❌ منابع کافی نیست!", show_alert=True)
+        
+    # برگشت به صفحه اطلاعات ساختمان
+    await building_info(update, context)
+
 
 # =====================================================================
-# 🚀 راه‌اندازی
+# 🚀 راه‌اندازی بات
 # =====================================================================
 def main():
     app = Application.builder().token(TOKEN).build()
 
-    app.add_handler(CommandHandler("start", main_menu))
-    app.add_handler(CommandHandler("admin", show_admin_panel))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
+    app.add_handler(CommandHandler("start", start))
     
-    app.add_handler(CallbackQueryHandler(main_menu, pattern="^menu_main$"))
-    app.add_handler(CallbackQueryHandler(menu_castle, pattern="^menu_castle$"))
-    app.add_handler(CallbackQueryHandler(menu_college, pattern="^menu_college$"))
-    app.add_handler(CallbackQueryHandler(menu_army, pattern="^menu_army$"))
-    app.add_handler(CallbackQueryHandler(menu_resources, pattern="^menu_res$"))
-    app.add_handler(CallbackQueryHandler(menu_income, pattern="^menu_income$"))
-    app.add_handler(CallbackQueryHandler(menu_profile, pattern="^menu_profile$"))
-    
-    app.add_handler(CallbackQueryHandler(upgrade_action, pattern="^(up_castle|res_|train_)"))
-    app.add_handler(CallbackQueryHandler(upgrade_income_building, pattern="^inc_lvl_"))
-    app.add_handler(CallbackQueryHandler(collect_all_income, pattern="^collect_all_inc$"))
-    app.add_handler(CallbackQueryHandler(toggle_ban, pattern="^ban_"))
+    app.add_handler(CallbackQueryHandler(main_menu, pattern="^main_menu$"))
+    app.add_handler(CallbackQueryHandler(show_category, pattern="^cat_"))
+    app.add_handler(CallbackQueryHandler(building_info, pattern="^info_"))
+    app.add_handler(CallbackQueryHandler(do_upgrade, pattern="^upg_"))
 
     app.run_webhook(
         listen="0.0.0.0",
