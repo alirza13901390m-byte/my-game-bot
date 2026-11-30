@@ -375,4 +375,32 @@ def main():
     app.add_handler(CommandHandler("start", start))
     
     app.add_handler(CallbackQueryHandler(main_menu, pattern="^main_menu$"))
-    app.add_handler(CallbackQueryHandler(menu_buildings, pattern="^menu_buildings
+    app.add_handler(CallbackQueryHandler(menu_buildings, pattern="^menu_buildings$"))
+    app.add_handler(CallbackQueryHandler(building_info, pattern="^b_info_"))
+    app.add_handler(CallbackQueryHandler(building_collect, pattern="^b_collect_"))
+    app.add_handler(CallbackQueryHandler(building_upgrade, pattern="^b_upg_"))
+    
+    app.add_handler(CallbackQueryHandler(menu_training_cats, pattern="^menu_training_cats$"))
+    app.add_handler(CallbackQueryHandler(menu_training_tiers, pattern="^train_cat_"))
+    app.add_handler(CallbackQueryHandler(training_info, pattern="^train_tier_"))
+    app.add_handler(CallbackQueryHandler(train_troop, pattern="^t_train_"))
+    
+    app.add_handler(CallbackQueryHandler(menu_hospital, pattern="^menu_hospital$"))
+    app.add_handler(CallbackQueryHandler(heal_troops, pattern="^heal_"))
+    
+    app.add_handler(CallbackQueryHandler(menu_profile, pattern="^menu_profile$"))
+    
+    async def locked_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+        await update.callback_query.answer("🔒 این بخش هنوز باز نشده است!", show_alert=True)
+        
+    app.add_handler(CallbackQueryHandler(locked_callback, pattern="^locked$"))
+
+    app.run_webhook(
+        listen="0.0.0.0",
+        port=int(os.environ.get("PORT", 10000)),
+        url_path="webhook",
+        webhook_url=f"{RENDER_URL}/webhook"
+    )
+
+if __name__ == "__main__":
+    main()
