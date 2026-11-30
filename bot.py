@@ -9,11 +9,9 @@ RENDER_URL = os.environ.get("RENDER_EXTERNAL_URL")
 ADMIN_ID = "8461453111"
 
 # =====================================================================
-# ⚙️ بخش تنظیمات اصلی (اینجا رو راحت تغییر بده)
+# ⚙️ بخش تنظیمات اصلی
 # =====================================================================
 
-# دیتابیس کامل نیروها (نام، حمله، دفاع، جان، هزینه پایه برای رده 1)
-# هزینه رده‌های بالاتر به صورت خودکار محاسبه میشه
 TROOPS_DB = {
     "infantry": {
         "name": "پیاده‌نظام 🛡️",
@@ -26,7 +24,7 @@ TROOPS_DB = {
             6: {"name": "نگهبان شاهنشاهی", "atk": 90, "def": 110, "hp": 700, "cost_gold": 3200, "cost_food": 1600, "cost_iron": 320},
             7: {"name": "گارد جاویدان", "atk": 130, "def": 150, "hp": 950, "cost_gold": 6400, "cost_food": 3200, "cost_iron": 640},
             8: {"name": "پهلوان پارسی", "atk": 180, "def": 200, "hp": 1300, "cost_gold": 12800, "cost_food": 6400, "cost_iron": 1280},
-            9: {"name": "محافظان کوروش", "atk": 260, "def": 300, "hp": 1800, "cost_gold": 25600, "cost_food": 12800, "cost_iron": 2560},
+            9: {"name": "محافظان کوروش", "atk": 260, "def": 300, "hp": 1800, "cost_gold": 25600, "cost_food": 12800, "cost_iron": 2560}
         }
     },
     "cavalry": {
@@ -40,7 +38,7 @@ TROOPS_DB = {
             6: {"name": "شوالیه پارسی", "atk": 140, "def": 100, "hp": 800, "cost_gold": 4800, "cost_food": 2560, "cost_iron": 480},
             7: {"name": "سواره‌نظام جاویدان", "atk": 190, "def": 140, "hp": 1100, "cost_gold": 9600, "cost_food": 5120, "cost_iron": 960},
             8: {"name": "سواران شاهنشاهی", "atk": 260, "def": 190, "hp": 1500, "cost_gold": 19200, "cost_food": 10240, "cost_iron": 1920},
-            9: {"name": "گارد سواره کوروش", "atk": 350, "def": 260, "hp": 2000, "cost_gold": 38400, "cost_food": 20480, "cost_iron": 3840},
+            9: {"name": "گارد سواره کوروش", "atk": 350, "def": 260, "hp": 2000, "cost_gold": 38400, "cost_food": 20480, "cost_iron": 3840}
         }
     },
     "archer": {
@@ -54,7 +52,7 @@ TROOPS_DB = {
             6: {"name": "کماندار نخبه", "atk": 135, "def": 50, "hp": 500, "cost_gold": 3840, "cost_food": 1920, "cost_wood": 480},
             7: {"name": "تیرانداز جاویدان", "atk": 185, "def": 65, "hp": 700, "cost_gold": 7680, "cost_food": 3840, "cost_wood": 960},
             8: {"name": "کماندار شاهنشاهی", "atk": 250, "def": 85, "hp": 950, "cost_gold": 15360, "cost_food": 7680, "cost_wood": 1920},
-            9: {"name": "کمانداران کوروش", "atk": 340, "def": 120, "hp": 1300, "cost_gold": 30720, "cost_food": 15360, "cost_wood": 3840},
+            9: {"name": "کمانداران کوروش", "atk": 340, "def": 120, "hp": 1300, "cost_gold": 30720, "cost_food": 15360, "cost_wood": 3840}
         }
     },
     "siege": {
@@ -68,7 +66,7 @@ TROOPS_DB = {
             6: {"name": "برج محاصره", "atk": 150, "def": 110, "hp": 1000, "cost_gold": 6400, "cost_wood": 3200, "cost_stone": 1600},
             7: {"name": "منجنیق شاهنشاهی", "atk": 200, "def": 130, "hp": 1300, "cost_gold": 12800, "cost_wood": 6400, "cost_stone": 3200},
             8: {"name": "بالیستای آتشین", "atk": 270, "def": 160, "hp": 1600, "cost_gold": 25600, "cost_wood": 12800, "cost_stone": 6400},
-            9: {"name": "اژدهای محاصره", "atk": 380, "def": 220, "hp": 2200, "cost_gold": 51200, "cost_wood": 25600, "cost_stone": 12800},
+            9: {"name": "اژدهای محاصره", "atk": 380, "def": 220, "hp": 2200, "cost_gold": 51200, "cost_wood": 25600, "cost_stone": 12800}
         }
     }
 }
@@ -80,7 +78,7 @@ BUILDINGS_CONFIG = {
     "stone_mine": {"name": "معدن سنگ 🪨", "base_income": 8000, "res_key": "stone"},
     "lumber": {"name": "چوب‌بری 🪵", "base_income": 8000, "res_key": "wood"},
     "barracks": {"name": "سربازخانه ⚔️", "base_income": 0, "res_key": "none"},
-    "hospital": {"name": "بیمارستان 🏥", "base_income": 0, "res_key": "none"},
+    "hospital": {"name": "بیمارستان 🏥", "base_income": 0, "res_key": "none"}
 }
 
 # =====================================================================
@@ -95,8 +93,8 @@ def get_user(user_id, name="فرمانده"):
             "name": name,
             "res": {"gold": 50000, "food": 100000, "wood": 50000, "stone": 50000, "iron": 20000},
             "buildings": {k: {"lvl": 1, "last_collect": time.time()} for k in BUILDINGS_CONFIG},
-            "army": {}, # دیکشنری برای ذخیره سربازها مثل: {"infantry_1": 50}
-            "hospital": {}, # برای نگهداری مجروحین
+            "army": {},
+            "hospital": {},
             "xp": 0,
             "level": 1
         }
@@ -113,12 +111,12 @@ def format_num(num):
 def calc_army_stats(user):
     total_atk, total_def, total_hp = 0, 0, 0
     for troop_id, count in user["army"].items():
-        cat, tier = troop_id.split("_")
-        tier = int(tier)
-        stats = TROOPS_DB[cat]["tiers"][tier]
-        total_atk += stats["atk"] * count
-        total_def += stats["def"] * count
-        total_hp += stats["hp"] * count
+        if count > 0:
+            cat, tier = troop_id.split("_")
+            stats = TROOPS_DB[cat]["tiers"][int(tier)]
+            total_atk += stats["atk"] * count
+            total_def += stats["def"] * count
+            total_hp += stats["hp"] * count
     return total_atk, total_def, total_hp
 
 # =====================================================================
@@ -155,7 +153,6 @@ async def main_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if query: await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
     else: await update.message.reply_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
 
-# --- منوی ساختمان‌ها (مثل قبل) ---
 async def menu_buildings(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -233,7 +230,6 @@ async def building_upgrade(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.answer("❌ منابع کافی نیست!", show_alert=True)
     await building_info(update, context)
 
-# --- منوی آموزشگاه (دسته‌بندی‌ها) ---
 async def menu_training_cats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -247,7 +243,6 @@ async def menu_training_cats(update: Update, context: ContextTypes.DEFAULT_TYPE)
     ]
     await query.edit_message_text("⚔️ **دسته‌های ارتش را انتخاب کنید:**", reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
 
-# --- منوی آموزشگاه (رده‌ها) ---
 async def menu_training_tiers(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -255,7 +250,6 @@ async def menu_training_tiers(update: Update, context: ContextTypes.DEFAULT_TYPE
     cat = query.data.replace("train_cat_", "")
     
     barracks_lvl = user["buildings"]["barracks"]["lvl"]
-    
     text = f"{TROOPS_DB[cat]['name']} - سطح سربازخانه: {barracks_lvl}\n\n"
     keyboard = []
     
@@ -263,12 +257,11 @@ async def menu_training_tiers(update: Update, context: ContextTypes.DEFAULT_TYPE
         if barracks_lvl >= tier:
             keyboard.append([InlineKeyboardButton(f"رده {tier}: {data['name']}", callback_data=f"train_tier_{cat}_{tier}")])
         else:
-            keyboard.append([InlineKeyboardButton(f"🔒 رده {tier}: {data['name']} (نیاز به سربازخانه {tier})", callback_data="locked")])
+            keyboard.append([InlineKeyboardButton(f"🔒 رده {tier}: {data['name']} (سربازخانه {tier})", callback_data="locked")])
             
     keyboard.append([InlineKeyboardButton("🔙 بازگشت", callback_data="menu_training_cats")])
     await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
 
-# --- منوی انتخاب تعداد برای آموزش ---
 async def training_info(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -295,15 +288,13 @@ async def train_troop(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = get_user(query.from_user.id)
     _, _, cat, tier, qty = query.data.split("_")
     tier, qty = int(tier), int(qty)
-    
     t_data = TROOPS_DB[cat]["tiers"][tier]
     troop_id = f"{cat}_{tier}"
     
     total_cost = {}
     for key, val in t_data.items():
         if key.startswith("cost_"):
-            res_name = key.replace("cost_", "")
-            total_cost[res_name] = val * qty
+            total_cost[key.replace("cost_", "")] = val * qty
             
     if all(user["res"].get(k, 0) >= v for k, v in total_cost.items()):
         for k, v in total_cost.items(): user["res"][k] -= v
@@ -311,10 +302,8 @@ async def train_troop(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.answer(f"✅ {format_num(qty)} {t_data['name']} آموزش دیدند!", show_alert=True)
     else:
         await query.answer("❌ منابع کافی نیست!", show_alert=True)
-        
     await training_info(update, context)
 
-# --- بیمارستان ---
 async def menu_hospital(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -324,18 +313,17 @@ async def menu_hospital(update: Update, context: ContextTypes.DEFAULT_TYPE):
     capacity = 50 + (user["buildings"]["hospital"]["lvl"] - 1) * 50
     
     text = f"🏥 **بیمارستان**\nظرفیت: {total_wounded} / {capacity}\n\n"
-    
     keyboard = []
     if total_wounded > 0:
         text += "سربازان مجروح شما:\n"
         for troop_id, count in user["hospital"].items():
-            cat, tier = troop_id.split("_")
-            t_name = TROOPS_DB[cat]["tiers"][int(tier)]["name"]
-            text += f"🔸 {count} {t_name}\n"
-            keyboard.append([InlineKeyboardButton(f"درمان {t_name}", callback_data=f"heal_{troop_id}")])
+            if count > 0:
+                cat, tier = troop_id.split("_")
+                t_name = TROOPS_DB[cat]["tiers"][int(tier)]["name"]
+                text += f"🔸 {count} {t_name}\n"
+                keyboard.append([InlineKeyboardButton(f"درمان {t_name}", callback_data=f"heal_{troop_id}")])
     else:
         text += "هیچ سرباز مجروحی ندارید."
-        
     keyboard.append([InlineKeyboardButton("🔙 بازگشت", callback_data="main_menu")])
     await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
 
@@ -348,8 +336,6 @@ async def heal_troops(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if count > 0:
         cat, tier = troop_id.split("_")
         t_data = TROOPS_DB[cat]["tiers"][int(tier)]
-        
-        # هزینه درمان: 20% هزینه طلا و غذا
         cost_gold = int(t_data["cost_gold"] * 0.2) * count
         cost_food = int(t_data["cost_food"] * 0.2) * count
         
@@ -360,27 +346,33 @@ async def heal_troops(update: Update, context: ContextTypes.DEFAULT_TYPE):
             user["hospital"][troop_id] = 0
             await query.answer(f"✅ {count} سرباز درمان شدند!", show_alert=True)
         else:
-            await query.answer(f"❌ نیاز به {format_num(cost_gold)} طلا و {format_num(cost_food)} غذا دارید!", show_alert=True)
-            
+            await query.answer("❌ منابع کافی نیست!", show_alert=True)
     await menu_hospital(update, context)
 
-# --- پروفایل ---
 async def menu_profile(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     user = get_user(query.from_user.id)
     atk, df, hp = calc_army_stats(user)
     
-    text = f"👤 **پروفایل فرمانده**\n\n"
-    text += f"⚔️ قدرت حمله کل: {format_num(atk)}\n🛡️ قدرت دفاع کل: {format_num(df)}\n❤️ جان کل: {format_num(hp)}\n\n"
-    text += "**ارتش شما:**\n"
-    
-    if not user["army"]:
-        text += "خالی"
+    text = f"👤 **پروفایل فرمانده**\n\n⚔️ حمله: {format_num(atk)}\n🛡️ دفاع: {format_num(df)}\n❤️ جان: {format_num(hp)}\n\n**ارتش شما:**\n"
+    if not user["army"]: text += "خالی"
     for troop_id, count in user["army"].items():
         if count > 0:
             cat, tier = troop_id.split("_")
             t_name = TROOPS_DB[cat]["tiers"][int(tier)]["name"]
             text += f"🔸 {format_num(count)} {t_name}\n"
             
-    keyboard = [[InlineKe
+    keyboard = [[InlineKeyboardButton("🔙 بازگشت", callback_data="main_menu")]]
+    await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
+
+# =====================================================================
+# 🚀 راه‌اندازی
+# =====================================================================
+def main():
+    app = Application.builder().token(TOKEN).build()
+
+    app.add_handler(CommandHandler("start", start))
+    
+    app.add_handler(CallbackQueryHandler(main_menu, pattern="^main_menu$"))
+    app.add_handler(CallbackQueryHandler(menu_buildings, pattern="^menu_buildings
