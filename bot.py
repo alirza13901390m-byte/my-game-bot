@@ -15,8 +15,8 @@ from datetime import datetime, timedelta
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
-
-TOKEN = "YOUR_BOT_TOKEN_HERE"  # توکن رو اینجا بذار
+import os
+TOKEN = os.environ.get("BOT_TOKEN")
 
 game = GameEconomy()
 
