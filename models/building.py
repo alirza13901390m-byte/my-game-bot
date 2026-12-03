@@ -34,7 +34,6 @@ class BuildingType(str, Enum):
     STABLE = "اصطبل"
     WORKSHOP = "کارگاه_جنگی"
     ARMY_CAMP = "اردوگاه"
-    LABORATORY = "آزمایشگاه"
 
     # دفاعی
     WALL = "دیوار"
@@ -218,3 +217,4 @@ class Building(Base):
         """ظرفیت انبار"""
         base = 1000
         return int(base * (1.5 ** (self.level - 1)))
+        
