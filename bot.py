@@ -103,37 +103,45 @@ TECH_TREE = {
 MAX_ACCUMULATION_HOURS = 8  # حداکثر ۸ ساعت تولید انبار می‌شه
 
 BUILDINGS = {
+    "gold_mine": {
+        "name": "⛏️ معدن طلا",
+        "desc": "تولید طلا",
+        "max_level": 10,
+        "base_production": {"gold": 2000},
+        "upgrade_cost": {"gold": 3000, "wood": 1500, "stone": 1000},
+        "cost_multiplier": 1.5,
+    },
     "farm": {
         "name": "🌾 مزرعه",
         "desc": "تولید غذا",
         "max_level": 10,
-        "base_production": {"food": 50},
-        "upgrade_cost": {"gold": 500, "wood": 200, "stone": 100},
+        "base_production": {"food": 40000},
+        "upgrade_cost": {"gold": 2500, "wood": 1200, "stone": 800},
         "cost_multiplier": 1.5,
     },
     "lumberjack": {
-        "name": "🪵 چوب‌بری",
+        "name": "🪵 کارگاه چوب‌بری",
         "desc": "تولید چوب",
         "max_level": 10,
-        "base_production": {"wood": 30},
-        "upgrade_cost": {"gold": 400, "stone": 150},
-        "cost_multiplier": 1.5,
-    },
-    "quarry": {
-        "name": "⛏️ معدن سنگ",
-        "desc": "تولید سنگ",
-        "max_level": 10,
-        "base_production": {"stone": 25},
-        "upgrade_cost": {"gold": 450, "wood": 200},
+        "base_production": {"wood": 80000},
+        "upgrade_cost": {"gold": 2800, "stone": 1400},
         "cost_multiplier": 1.5,
     },
     "iron_mine": {
         "name": "⚒️ معدن آهن",
         "desc": "تولید آهن",
         "max_level": 10,
-        "base_production": {"iron": 10},
-        "upgrade_cost": {"gold": 800, "stone": 300, "wood": 200},
-        "cost_multiplier": 1.6,
+        "base_production": {"iron": 25000},
+        "upgrade_cost": {"gold": 4000, "stone": 2000, "wood": 1500},
+        "cost_multiplier": 1.5,
+    },
+    "quarry": {
+        "name": "⛏️ معدن سنگ",
+        "desc": "تولید سنگ",
+        "max_level": 10,
+        "base_production": {"stone": 15000},
+        "upgrade_cost": {"gold": 2200, "wood": 1100},
+        "cost_multiplier": 1.5,
     },
 }
 
@@ -269,6 +277,7 @@ def get_player(user_id):
     conn.close()
     return player
 
+
 def save_player(player):
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
@@ -288,6 +297,7 @@ def save_player(player):
     conn.commit()
     conn.close()
 
+
 def format_resources(player):
     return (f"🪙 {player['gold']:,}   🪵 {player['wood']:,}   🪨 {player['stone']:,}\n"
             f"🍖 {player['food']:,}   💎 {player['gem']:,}   🧵 {player['silk']:,}")
@@ -298,6 +308,8 @@ def format_new_resources(player):
             f"🐎 اسب: {player.get('horse', 0):,}\n"
             f"📚 علم: {player.get('science', 0):,}   "
             f"👥 جمعیت: {player.get('population', 100):,}")
+
+
 # ============================================================
 # تابع محاسبه درآمد ساعتی بر اساس سطح
 # ============================================================
@@ -320,6 +332,7 @@ def calculate_hourly_income(level):
         "science":    int(HOURLY_BASE_NORMAL * multiplier),
         "population": int(HOURLY_BASE_NORMAL * multiplier),
     }
+
 
 # ============================================================
 # بخش ۷: توابع کمکی ازدواج
@@ -503,9 +516,11 @@ def collect_building(user_id, building_id):
         conn.close()
         return None, "هنوز چیزی برای برداشت نیست (حداقل ۶ دقیقه صبر کن)"
 
+    # تولید با ضریب ۱.۵ برابر در هر لول
+    multiplier = 1.5 ** (level - 1)
     production = {}
     for res, base in bldg["base_production"].items():
-        amount = int(base * level * elapsed_hours)
+        amount = int(base * multiplier * elapsed_hours)
         if amount > 0:
             production[res] = amount
 
@@ -624,7 +639,6 @@ def resolve_persian(text):
     return None
 
 
-# ===============================================  
 # ============================================================
 # بخش ۱۰: هندلر /start و ثبت‌نام
 # ============================================================
@@ -681,24 +695,38 @@ def choose_realm(call):
     name = call.from_user.first_name or "فرمانروا"
 
     player = {
-    "user_id": user_id,
-    "username": call.from_user.username,
-    "name": name,
-    "gender": gender,
-    "realm": realm,
-    "level": 1,
-    "xp": 0,
-    "gold": 800, "wood": 600, "stone": 500, "food": 1000,
-    "gem": 30, "silk": 10,
-    "iron": 0, "horse": 0, "science": 0, "population": 100,
-    "castle_level": 1,
-    "last_collect": datetime.now().isoformat(),
-    "last_relation": None,
-    "divorce_date": None,
-    "created_at": datetime.now().isoformat(),
-    "last_hourly_income": datetime.now().isoformat(),
-}
+        "user_id": user_id,
+        "username": call.from_user.username,
+        "name": name,
+        "gender": gender,
+        "realm": realm,
+        "level": 1,
+        "xp": 0,
+        "gold": 800, "wood": 600, "stone": 500, "food": 1000,
+        "gem": 30, "silk": 10,
+        "iron": 0, "horse": 0, "science": 0, "population": 100,
+        "castle_level": 1,
+        "last_collect": datetime.now().isoformat(),
+        "last_relation": None,
+        "divorce_date": None,
+        "created_at": datetime.now().isoformat(),
+        "last_hourly_income": datetime.now().isoformat(),
+    }
     save_player(player)
+
+    # دادن ساختمون‌های اولیه لول ۱
+    starting_buildings = ["gold_mine", "farm", "lumberjack", "iron_mine"]
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    now = datetime.now().isoformat()
+    for bid in starting_buildings:
+        try:
+            c.execute('''INSERT OR IGNORE INTO buildings (user_id, building_id, level, last_collect)
+                         VALUES (?, ?, 1, ?)''', (user_id, bid, now))
+        except Exception:
+            pass
+    conn.commit()
+    conn.close()
 
     bot.edit_message_text(
         f"✅ ثبت‌نام کامل شد!\n"
@@ -730,21 +758,43 @@ def propose_by_reply(message):
     if get_marriage(target_id):
         return bot.reply_to(message, "طرف مقابل متأهل است.")
 
+    # تعیین شوهر و زن بر اساس جنسیت
+    proposer = get_player(user_id)
+    target = get_player(target_id)
+    if not proposer or not target:
+        return bot.reply_to(message, "هر دو طرف باید ثبت‌نام کرده باشند.")
+
+    if proposer["gender"] == "male":
+        husband_id, wife_id = user_id, target_id
+    else:
+        husband_id, wife_id = target_id, user_id
+
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute('''INSERT INTO marriages (husband_id, wife_id, status, proposal_date, love_level)
                  VALUES (?, ?, 'pending', ?, 40)''',
-              (user_id, target_id, datetime.now().isoformat()))
+              (husband_id, wife_id, datetime.now().isoformat()))
+    marriage_id = c.lastrowid
     conn.commit()
     conn.close()
 
     bot.reply_to(message,
         f"✅ پیشنهاد ازدواج برای {message.reply_to_message.from_user.first_name} ارسال شد.")
+
+    # ارسال پاکت پیشنهاد به طرف مقابل
+    kb = types.InlineKeyboardMarkup(row_width=2)
+    kb.add(
+        types.InlineKeyboardButton("✅ قبول می‌کنم", callback_data=f"propose_accept_{marriage_id}"),
+        types.InlineKeyboardButton("❌ رد می‌کنم", callback_data=f"propose_reject_{marriage_id}"),
+    )
     try:
-        bot.send_message(target_id,
+        bot.send_message(
+            target_id,
             "💍 <b>پیشنهاد ازدواج جدید</b>\n\n"
-            f"{message.from_user.first_name} به شما پیشنهاد ازدواج داده است.\n"
-            "به بخش ازدواج بروید و پاسخ دهید.")
+            f"<b>{message.from_user.first_name}</b> به شما پیشنهاد ازدواج داده است.\n\n"
+            "آیا این پیشنهاد را می‌پذیرید؟",
+            reply_markup=kb
+        )
     except Exception:
         pass
 
@@ -891,7 +941,8 @@ def show_building_details(chat_id, message_id, user_id, building_id):
     else:
         upgrade_text = "\n✨ به حداکثر سطح رسیده"
 
-    prod_str = " + ".join(f"{base * level} {res} در ساعت"
+    multiplier = 1.5 ** (level - 1)
+    prod_str = " + ".join(f"{int(base * multiplier):,} {res} در ساعت"
                           for res, base in bldg["base_production"].items())
 
     text = (f"<b>{bldg['name']} — سطح {level}/{bldg['max_level']}</b>\n\n"
@@ -1071,6 +1122,101 @@ def joint_command(call):
         pass
 
 
+# ---------- پیشنهاد ازدواج (قبول / رد) ----------
+@bot.callback_query_handler(func=lambda c: c.data.startswith("propose_accept_"))
+def propose_accept(call):
+    try:
+        marriage_id = int(call.data.replace("propose_accept_", ""))
+    except Exception:
+        return bot.answer_callback_query(call.id, "خطا در شناسایی پیشنهاد", show_alert=True)
+
+    user_id = call.from_user.id
+
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT husband_id, wife_id, status FROM marriages WHERE id=?", (marriage_id,))
+    row = c.fetchone()
+    if not row:
+        conn.close()
+        return bot.answer_callback_query(call.id, "پیشنهاد پیدا نشد", show_alert=True)
+
+    husband_id, wife_id, status = row
+    if status != "pending":
+        conn.close()
+        return bot.answer_callback_query(call.id, "این پیشنهاد دیگر معتبر نیست", show_alert=True)
+        if user_id not in (husband_id, wife_id):
+            conn.close()
+            return bot.answer_callback_query(call.id, "این پیشنهاد برای شما نیست", show_alert=True)
+
+        # چک کردن اینکه هنوز مجرد هستند
+        if get_marriage(husband_id) or get_marriage(wife_id):
+            c.execute("UPDATE marriages SET status='cancelled' WHERE id=?", (marriage_id,))
+            conn.commit()
+            conn.close()
+            return bot.answer_callback_query(call.id, "یکی از طرفین قبلاً متأهل شده", show_alert=True)
+
+        c.execute('''UPDATE marriages SET status='married', marriage_date=? WHERE id=?''',
+                  (datetime.now().isoformat(), marriage_id))
+        conn.commit()
+        conn.close()
+
+        bot.answer_callback_query(call.id, "✅ ازدواج ثبت شد!")
+        bot.edit_message_text(
+            "💍 <b>ازدواج با موفقیت ثبت شد!</b>\n\nتبریک می‌گویم 🎉",
+            call.message.chat.id, call.message.message_id
+        )
+
+        # اطلاع به طرف مقابل
+        other_id = wife_id if user_id == husband_id else husband_id
+        try:
+            bot.send_message(other_id, f"🎉 پیشنهاد ازدواج شما توسط {call.from_user.first_name} پذیرفته شد!")
+        except Exception:
+            pass
+
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("propose_reject_"))
+def propose_reject(call):
+    try:
+        marriage_id = int(call.data.replace("propose_reject_", ""))
+    except Exception:
+        return bot.answer_callback_query(call.id, "خطا در شناسایی پیشنهاد", show_alert=True)
+
+    user_id = call.from_user.id
+
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT husband_id, wife_id, status FROM marriages WHERE id=?", (marriage_id,))
+    row = c.fetchone()
+    if not row:
+        conn.close()
+        return bot.answer_callback_query(call.id, "پیشنهاد پیدا نشد", show_alert=True)
+
+    husband_id, wife_id, status = row
+    if status != "pending":
+        conn.close()
+        return bot.answer_callback_query(call.id, "این پیشنهاد دیگر معتبر نیست", show_alert=True)
+
+    if user_id not in (husband_id, wife_id):
+        conn.close()
+        return bot.answer_callback_query(call.id, "این پیشنهاد برای شما نیست", show_alert=True)
+
+    c.execute("UPDATE marriages SET status='rejected' WHERE id=?", (marriage_id,))
+    conn.commit()
+    conn.close()
+
+    bot.answer_callback_query(call.id, "پیشنهاد رد شد")
+    bot.edit_message_text(
+        "❌ پیشنهاد ازدواج رد شد.",
+        call.message.chat.id, call.message.message_id
+    )
+
+    other_id = wife_id if user_id == husband_id else husband_id
+    try:
+        bot.send_message(other_id, f"❌ پیشنهاد ازدواج شما توسط {call.from_user.first_name} رد شد.")
+    except Exception:
+        pass
+
+
 # ---------- ساختمون ----------
 @bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_buy_"))
 def cb_buy_building(call):
@@ -1106,7 +1252,7 @@ def cb_collect_building(call):
         return bot.answer_callback_query(call.id, error, show_alert=True)
 
     icons = {"food": "🍖", "wood": "🪵", "stone": "🪨",
-             "iron": "⛏️", "horse": "🐎", "science": "📚"}
+             "iron": "⛏️", "horse": "🐎", "science": "📚", "gold": "🪙"}
     parts = [f"{icons.get(r, r)} +{amt:,} {r}" for r, amt in production.items()]
 
     bot.answer_callback_query(call.id, "✅ برداشت شد")
@@ -1139,7 +1285,35 @@ def other_callbacks(call):
             "• همسر دوم فقط با تحقیق «حرم‌سرای سلطنتی» و فقط برای مردان")
 
     elif data == "my_proposals":
-        bot.answer_callback_query(call.id, "بخش پیشنهادات به زودی کامل می‌شود.", show_alert=True)
+        user_id = call.from_user.id
+        conn = sqlite3.connect(DB_PATH)
+        c = conn.cursor()
+        c.execute('''SELECT id, husband_id, wife_id, proposal_date 
+                     FROM marriages 
+                     WHERE (husband_id=? OR wife_id=?) AND status='pending'
+                     ORDER BY id DESC''', (user_id, user_id))
+        rows = c.fetchall()
+        conn.close()
+
+        if not rows:
+            bot.answer_callback_query(call.id, "هیچ پیشنهاد فعالی ندارید", show_alert=True)
+            return
+
+        bot.answer_callback_query(call.id)
+        text = "<b>📥 پیشنهادات ازدواج دریافتی</b>\n\n"
+        kb = types.InlineKeyboardMarkup(row_width=1)
+
+        for mid, hid, wid, pdate in rows:
+            other_id = wid if hid == user_id else hid
+            other = get_player(other_id)
+            name = other["name"] if other else "ناشناس"
+            text += f"• از طرف <b>{name}</b>\n"
+            kb.add(types.InlineKeyboardButton(
+                f"✅ قبول {name}", callback_data=f"propose_accept_{mid}"))
+            kb.add(types.InlineKeyboardButton(
+                f"❌ رد {name}", callback_data=f"propose_reject_{mid}"))
+
+        bot.send_message(call.message.chat.id, text, reply_markup=kb)
 
     elif data == "my_children":
         bot.answer_callback_query(call.id, "لیست فرزندان به زودی اضافه می‌شود.", show_alert=True)
@@ -1155,7 +1329,6 @@ def other_callbacks(call):
         bot.answer_callback_query(call.id, "این بخش به زودی فعال می‌شود ⏳")
 
 
-# ===============================================
 # ============================================================
 # بخش ۱۴: دیسپچر مرکزی دستورات
 # ============================================================
