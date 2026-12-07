@@ -1,21 +1,22 @@
 # ============================================================
-# bot.py — شاهان پارس (نسخه یکپارچه + سیستم ازدواج پیشرفته)
+# bot.py — شاهان پارس (نسخه یکپارچه + ازدواج + ساختمون‌ها)
 # ============================================================
 # ساختار فایل:
 #   ۱) ایمپورت‌ها و کتابخانه‌ها
 #   ۲) Flask Keep-Alive
 #   ۳) تنظیمات و توکن
-#   ۴) داده‌های بازی (قلمروها و فناوری)
+#   ۴) داده‌های بازی (قلمروها + فناوری + ساختمون‌ها)
 #   ۵) دیتابیس (ساخت و اتصال)
 #   ۶) توابع کمکی بازیکن
 #   ۷) توابع کمکی ازدواج
+#   ۷.۵) توابع ساختمون و منابع
 #   ۸) کیبوردها (Reply و Inline)
-#   ۹) دیکشنری دستورات فارسی + توابع مسیریابی
+#   ۹) دیکشنری دستورات فارسی + مسیریابی
 #  ۱۰) هندلر /start و ثبت‌نام
 #  ۱۱) هندلر پیشنهاد ازدواج (با ریپلای)
-#  ۱۲) توابع اصلی بخش‌ها (قلعه/وضعیت/فناوری/ازدواج)
-#  ۱۳) هندلرهای Callback (رابطه، طلاق، فرمان مشترک)
-#  ۱۴) دیسپچر مرکزی دستورات (فارسی + انگلیسی)
+#  ۱۲) توابع اصلی بخش‌ها
+#  ۱۳) هندلرهای Callback
+#  ۱۴) دیسپچر مرکزی دستورات
 #  ۱۵) راه‌اندازی نهایی
 # ============================================================
 
@@ -34,7 +35,7 @@ from flask import Flask
 
 
 # ============================================================
-# بخش ۲: Flask Keep-Alive (برای هاست‌هایی مثل Render)
+# بخش ۲: Flask Keep-Alive
 # ============================================================
 app = Flask(__name__)
 
@@ -60,7 +61,7 @@ DB_PATH = "shahan_pars.db"
 
 # ============================================================
 # بخش ۴: داده‌های بازی
-# =========================================================
+# ============================================================
 REALMS = {
     "pars":  {"name": "پارس",  "desc": "سرزمین اصلی هخامنشیان"},
     "mad":   {"name": "ماد",   "desc": "سرزمین کوهستانی و جنگلی"},
@@ -140,7 +141,6 @@ BUILDINGS = {
 # ============================================================
 # بخش ۵: دیتابیس
 # ============================================================
-# ---------------------- تابع کمکی ALTER TABLE ----------------------
 def add_column_if_not_exists(cursor, table, column, definition):
     """اگه ستون وجود نداشته باشه، اضافه‌ش می‌کنه (بدون خطا)"""
     cursor.execute(f"PRAGMA table_info({table})")
@@ -205,7 +205,7 @@ def init_db():
         PRIMARY KEY (user_id, tech_id)
     )''')
 
-    # --- ستون‌های منابع جدید به جدول players ---
+    # --- ستون‌های منابع جدید ---
     add_column_if_not_exists(c, "players", "iron",       "INTEGER DEFAULT 0")
     add_column_if_not_exists(c, "players", "horse",      "INTEGER DEFAULT 0")
     add_column_if_not_exists(c, "players", "science",    "INTEGER DEFAULT 0")
@@ -223,21 +223,19 @@ def init_db():
 
     conn.commit()
     conn.close()
+
+
 # ============================================================
 # بخش ۶: توابع کمکی بازیکن
 # ============================================================
 def get_player(user_id):
     conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
     c = conn.cursor()
     c.execute("SELECT * FROM players WHERE user_id=?", (user_id,))
     row = c.fetchone()
     conn.close()
-    if row:
-        cols = ["user_id", "username", "name", "gender", "realm", "level", "xp",
-                "gold", "wood", "stone", "food", "gem", "silk", "castle_level",
-                "last_collect", "last_relation", "divorce_date", "created_at"]
-        return dict(zip(cols, row))
-    return None
+    return dict(row) if row else None
 
 
 def save_player(player):
@@ -245,13 +243,16 @@ def save_player(player):
     c = conn.cursor()
     c.execute('''INSERT OR REPLACE INTO players 
         (user_id,username,name,gender,realm,level,xp,gold,wood,stone,food,gem,silk,
-         castle_level,last_collect,last_relation,divorce_date,created_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+         castle_level,last_collect,last_relation,divorce_date,created_at,
+         iron,horse,science,population)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
         (player["user_id"], player.get("username"), player.get("name"), player.get("gender"),
          player.get("realm"), player["level"], player["xp"], player["gold"], player["wood"],
          player["stone"], player["food"], player["gem"], player["silk"], player["castle_level"],
          player.get("last_collect"), player.get("last_relation"), player.get("divorce_date"),
-         player.get("created_at")))
+         player.get("created_at"),
+         player.get("iron", 0), player.get("horse", 0),
+         player.get("science", 0), player.get("population", 100)))
     conn.commit()
     conn.close()
 
@@ -259,6 +260,13 @@ def save_player(player):
 def format_resources(player):
     return (f"🪙 {player['gold']:,}   🪵 {player['wood']:,}   🪨 {player['stone']:,}\n"
             f"🍖 {player['food']:,}   💎 {player['gem']:,}   🧵 {player['silk']:,}")
+
+
+def format_new_resources(player):
+    return (f"⛏️ آهن: {player.get('iron', 0):,}   "
+            f"🐎 اسب: {player.get('horse', 0):,}\n"
+            f"📚 علم: {player.get('science', 0):,}   "
+            f"👥 جمعیت: {player.get('population', 100):,}")
 
 
 # ============================================================
@@ -288,7 +296,7 @@ def can_marry_again(user_id):
         return True
     try:
         divorce_time = datetime.fromisoformat(p["divorce_date"])
-        return (datetime.now() - divorce_time).total_seconds() >= 86400  # ۱ روز
+        return (datetime.now() - divorce_time).total_seconds() >= 86400
     except Exception:
         return True
 
@@ -326,6 +334,146 @@ def has_second_wife_tech(user_id):
 
 
 # ============================================================
+# بخش ۷.۵: توابع ساختمون و منابع
+# ============================================================
+def get_user_buildings(user_id):
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    c.execute("SELECT * FROM buildings WHERE user_id=?", (user_id,))
+    rows = c.fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def buy_building(user_id, building_id):
+    if building_id not in BUILDINGS:
+        return False, "ساختمون نامعتبر"
+    bldg = BUILDINGS[building_id]
+
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT id FROM buildings WHERE user_id=? AND building_id=?",
+              (user_id, building_id))
+    if c.fetchone():
+        conn.close()
+        return False, "این ساختمون رو قبلاً داری"
+
+    player = get_player(user_id)
+    if not player:
+        conn.close()
+        return False, "اول /start بزن"
+
+    for res, amount in bldg["upgrade_cost"].items():
+        if player.get(res, 0) < amount:
+            conn.close()
+            return False, f"❌ {res} کافی نداری"
+
+    for res, amount in bldg["upgrade_cost"].items():
+        c.execute(f"UPDATE players SET {res} = {res} - ? WHERE user_id=?",
+                  (amount, user_id))
+
+    c.execute('''INSERT INTO buildings (user_id, building_id, level, last_collect)
+                 VALUES (?, ?, 1, ?)''',
+              (user_id, building_id, datetime.now().isoformat()))
+
+    conn.commit()
+    conn.close()
+    return True, f"✅ {bldg['name']} ساخته شد!"
+
+
+def upgrade_building(user_id, building_id):
+    if building_id not in BUILDINGS:
+        return False, "ساختمون نامعتبر"
+    bldg = BUILDINGS[building_id]
+
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT level FROM buildings WHERE user_id=? AND building_id=?",
+              (user_id, building_id))
+    row = c.fetchone()
+    if not row:
+        conn.close()
+        return False, "این ساختمون رو نداری"
+
+    current_level = row[0]
+    if current_level >= bldg["max_level"]:
+        conn.close()
+        return False, f"به حداکثر سطح ({bldg['max_level']}) رسیده"
+
+    multiplier = bldg["cost_multiplier"] ** current_level
+    cost = {res: int(amount * multiplier) for res, amount in bldg["upgrade_cost"].items()}
+
+    player = get_player(user_id)
+    for res, amount in cost.items():
+        if player.get(res, 0) < amount:
+            conn.close()
+            return False, f"❌ {res} کافی نداری"
+
+    for res, amount in cost.items():
+        c.execute(f"UPDATE players SET {res} = {res} - ? WHERE user_id=?",
+                  (amount, user_id))
+
+    c.execute("UPDATE buildings SET level = level + 1 WHERE user_id=? AND building_id=?",
+              (user_id, building_id))
+
+    conn.commit()
+    conn.close()
+    return True, f"✅ {bldg['name']} به سطح {current_level + 1} رسید!"
+
+
+def collect_building(user_id, building_id):
+    if building_id not in BUILDINGS:
+        return None, "ساختمون نامعتبر"
+    bldg = BUILDINGS[building_id]
+
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT level, last_collect FROM buildings WHERE user_id=? AND building_id=?",
+              (user_id, building_id))
+    row = c.fetchone()
+    if not row:
+        conn.close()
+        return None, "این ساختمون رو نداری"
+
+    level, last_collect = row
+    now = datetime.now()
+
+    try:
+        last = datetime.fromisoformat(last_collect)
+    except Exception:
+        last = now
+
+    elapsed_hours = (now - last).total_seconds() / 3600
+    elapsed_hours = min(elapsed_hours, MAX_ACCUMULATION_HOURS)
+
+    if elapsed_hours < 0.1:
+        conn.close()
+        return None, "هنوز چیزی برای برداشت نیست (حداقل ۶ دقیقه صبر کن)"
+
+    production = {}
+    for res, base in bldg["base_production"].items():
+        amount = int(base * level * elapsed_hours)
+        if amount > 0:
+            production[res] = amount
+
+    if not production:
+        conn.close()
+        return None, "تولیدی نداشتی"
+
+    for res, amount in production.items():
+        c.execute(f"UPDATE players SET {res} = {res} + ? WHERE user_id=?",
+                  (amount, user_id))
+
+    c.execute("UPDATE buildings SET last_collect=? WHERE user_id=? AND building_id=?",
+              (now.isoformat(), user_id, building_id))
+
+    conn.commit()
+    conn.close()
+    return production, None
+
+
+# ============================================================
 # بخش ۸: کیبوردها
 # ============================================================
 def main_reply_keyboard():
@@ -339,7 +487,6 @@ def main_reply_keyboard():
 
 
 def glassy_inline(*buttons):
-    """چند دکمه Inline به صورت دو-ستونه"""
     kb = types.InlineKeyboardMarkup()
     row = []
     for text, callback in buttons:
@@ -353,7 +500,6 @@ def glassy_inline(*buttons):
 
 
 def set_bot_commands():
-    """فقط دستورات انگلیسی — تلگرام دستور فارسی قبول نمی‌کند"""
     commands = [
         types.BotCommand("start",    "شروع بازی"),
         types.BotCommand("castle",   "قلعه سلطنتی"),
@@ -377,7 +523,6 @@ def set_bot_commands():
 # ============================================================
 # بخش ۹: دیکشنری دستورات فارسی + مسیریابی
 # ============================================================
-# هر متنی که کاربر ممکن است تایپ کند → کلید مسیر
 PERSIAN_ALIASES = {
     "استارت": "start",
     "شروع": "start",
@@ -412,24 +557,22 @@ PERSIAN_ALIASES = {
 
 
 def resolve_persian(text):
-    """متن فارسی → کلید انگلیسی. اگر پیدا نشد None."""
     if not text:
         return None
     t = text.strip()
     if t in PERSIAN_ALIASES:
         return PERSIAN_ALIASES[t]
-    # در صورتی که کاربر اسلش گذاشت: /استارت
     if t.startswith("/"):
         s = t[1:].strip()
         if s in PERSIAN_ALIASES:
             return PERSIAN_ALIASES[s]
-    # جستجوی نسبی (مثلاً با ایموجی اضافه)
     for k, v in PERSIAN_ALIASES.items():
         if k in t:
             return v
     return None
 
 
+# ===============================================  
 # ============================================================
 # بخش ۱۰: هندلر /start و ثبت‌نام
 # ============================================================
@@ -553,10 +696,9 @@ def propose_by_reply(message):
 
 
 # ============================================================
-# بخش ۱۲: توابع اصلی بخش‌ها (بدون دکوراتور — توسط دیسپچر صدا زده می‌شوند)
+# بخش ۱۲: توابع اصلی بخش‌ها
 # ============================================================
 def not_ready(message):
-    """برای بخش‌هایی که هنوز ساخته نشده‌اند"""
     bot.reply_to(message, "⏳ این بخش به زودی فعال می‌شود.")
 
 
@@ -566,6 +708,8 @@ def help_handler(message):
         "از منوی پایین یا دستورات زیر استفاده کن:\n"
         "• قلعه — وضعیت قلعه\n"
         "• وضعیت — آمار کامل\n"
+        "• اقتصاد — منابع\n"
+        "• ساخت‌وساز — ساختمون‌ها\n"
         "• ازدواج — سیستم ازدواج\n"
         "• فناوری — درخت فناوری\n\n"
         "برای پیشنهاد ازدواج، روی پیام طرف <b>ریپلای</b> کن و بنویس «ازدواج».")
@@ -591,7 +735,8 @@ def status_handler(message):
             f"🏞 قلمرو: {REALMS.get(player['realm'], {}).get('name', '-')}\n"
             f"⭐ سطح: {player['level']}\n"
             f"🏰 قلعه: سطح {player['castle_level']}\n\n"
-            f"{format_resources(player)}")
+            f"{format_resources(player)}\n\n"
+            f"{format_new_resources(player)}")
     bot.send_message(message.chat.id, text, reply_markup=main_reply_keyboard())
 
 
@@ -601,6 +746,114 @@ def tech_handler(message):
         text += f"• {t['name']}\n"
     text += "\n(سیستم ارتقا به زودی کامل می‌شود)"
     bot.send_message(message.chat.id, text, reply_markup=main_reply_keyboard())
+
+
+def economy_handler(message):
+    user_id = message.from_user.id
+    player = get_player(user_id)
+    if not player:
+        return bot.reply_to(message, "اول /start بزن.")
+
+    text = "<b>💰 اقتصاد و منابع</b>\n\n"
+    text += "<b>منابع پایه:</b>\n"
+    text += (f"🪙 طلا: {player['gold']:,}   🪵 چوب: {player['wood']:,}\n"
+             f"🪨 سنگ: {player['stone']:,}   🍖 غذا: {player['food']:,}\n"
+             f"💎 جواهر: {player['gem']:,}   🧵 ابریشم: {player['silk']:,}\n\n")
+    text += "<b>منابع پیشرفته:</b>\n"
+    text += format_new_resources(player)
+
+    bot.send_message(message.chat.id, text, reply_markup=main_reply_keyboard())
+
+
+def send_build_menu(chat_id, user_id, edit_message_id=None):
+    player = get_player(user_id)
+    if not player:
+        bot.send_message(chat_id, "اول /start بزن.")
+        return
+
+    buildings = get_user_buildings(user_id)
+    owned_ids = {b["building_id"] for b in buildings}
+
+    text = "<b>🏗️ ساخت‌وساز</b>\n\n"
+    text += f"🪙 {player['gold']:,}   🪵 {player['wood']:,}   🪨 {player['stone']:,}\n\n"
+
+    kb = types.InlineKeyboardMarkup(row_width=1)
+
+    if buildings:
+        text += "<b>ساختمون‌های شما:</b>\n"
+        for b in buildings:
+            bldg = BUILDINGS.get(b["building_id"])
+            if bldg:
+                text += f"• {bldg['name']} — سطح {b['level']}\n"
+                kb.add(types.InlineKeyboardButton(
+                    f"⚙️ مدیریت {bldg['name']}",
+                    callback_data=f"bldg_manage_{b['building_id']}"
+                ))
+        text += "\n"
+
+    available = [bid for bid in BUILDINGS if bid not in owned_ids]
+    if available:
+        text += "<b>خرید ساختمون جدید:</b>\n"
+        for bid in available:
+            bldg = BUILDINGS[bid]
+            cost_str = " + ".join(f"{v:,} {k}" for k, v in bldg["upgrade_cost"].items())
+            kb.add(types.InlineKeyboardButton(
+                f"🏗 {bldg['name']} ({cost_str})",
+                callback_data=f"bldg_buy_{bid}"
+            ))
+
+    if edit_message_id:
+        try:
+            bot.edit_message_text(text, chat_id, edit_message_id, reply_markup=kb)
+            return
+        except Exception:
+            pass
+    bot.send_message(chat_id, text, reply_markup=kb)
+
+
+def build_handler(message):
+    send_build_menu(message.chat.id, message.from_user.id)
+
+
+def show_building_details(chat_id, message_id, user_id, building_id):
+    if building_id not in BUILDINGS:
+        return
+    bldg = BUILDINGS[building_id]
+
+    buildings = get_user_buildings(user_id)
+    my_bldg = next((b for b in buildings if b["building_id"] == building_id), None)
+    if not my_bldg:
+        bot.send_message(chat_id, "این ساختمون رو نداری")
+        return
+
+    level = my_bldg["level"]
+
+    if level < bldg["max_level"]:
+        multiplier = bldg["cost_multiplier"] ** level
+        next_cost = {res: int(amount * multiplier)
+                     for res, amount in bldg["upgrade_cost"].items()}
+        cost_str = " + ".join(f"{v:,} {k}" for k, v in next_cost.items())
+        upgrade_text = f"\n💰 هزینه ارتقا به سطح {level+1}: {cost_str}"
+    else:
+        upgrade_text = "\n✨ به حداکثر سطح رسیده"
+
+    prod_str = " + ".join(f"{base * level} {res} در ساعت"
+                          for res, base in bldg["base_production"].items())
+
+    text = (f"<b>{bldg['name']} — سطح {level}/{bldg['max_level']}</b>\n\n"
+            f"📈 تولید: {prod_str}"
+            f"{upgrade_text}")
+
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    kb.add(types.InlineKeyboardButton(
+        "💰 برداشت", callback_data=f"bldg_collect_{building_id}"))
+    if level < bldg["max_level"]:
+        kb.add(types.InlineKeyboardButton(
+            f"⬆️ ارتقا به سطح {level+1}", callback_data=f"bldg_upgrade_{building_id}"))
+    kb.add(types.InlineKeyboardButton(
+        "🔙 بازگشت", callback_data="bldg_back"))
+
+    bot.edit_message_text(text, chat_id, message_id, reply_markup=kb)
 
 
 def marriage_menu(message):
@@ -644,20 +897,8 @@ def marriage_menu(message):
 # ============================================================
 # بخش ۱۳: هندلرهای Callback
 # ============================================================
-@bot.callback_query_handler(func=lambda c: c.data == "relation_menu")
-def relation_menu(call):
-    kb = types.InlineKeyboardMarkup(row_width=1)
-    kb.add(
-        types.InlineKeyboardButton("❤️ رابطه با پیشگیری (فقط +علاقه)", callback_data="relation_safe"),
-        types.InlineKeyboardButton("💕 رابطه بدون پیشگیری (شانس فرزند)", callback_data="relation_risk"),
-    )
-    bot.edit_message_text("نوع رابطه را انتخاب کنید:",
-                          call.message.chat.id, call.message.message_id, reply_markup=kb)
 
-
-# ============================================================
-# بخش ۱۳: هندلرهای Callback
-# ============================================================
+# ---------- ازدواج ----------
 @bot.callback_query_handler(func=lambda c: c.data == "relation_menu")
 def relation_menu(call):
     kb = types.InlineKeyboardMarkup(row_width=1)
@@ -776,9 +1017,59 @@ def joint_command(call):
         pass
 
 
-# ============================================================
-# بخش ۱۳.۵: Callbackهای ساده (باید LAST باشد)
-# ============================================================
+# ---------- ساختمون ----------
+@bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_buy_"))
+def cb_buy_building(call):
+    building_id = call.data.replace("bldg_buy_", "")
+    success, msg = buy_building(call.from_user.id, building_id)
+    bot.answer_callback_query(call.id, msg, show_alert=not success)
+    if success:
+        send_build_menu(call.message.chat.id, call.from_user.id, call.message.message_id)
+
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_manage_"))
+def cb_manage_building(call):
+    building_id = call.data.replace("bldg_manage_", "")
+    show_building_details(call.message.chat.id, call.message.message_id,
+                          call.from_user.id, building_id)
+
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_upgrade_"))
+def cb_upgrade_building(call):
+    building_id = call.data.replace("bldg_upgrade_", "")
+    success, msg = upgrade_building(call.from_user.id, building_id)
+    bot.answer_callback_query(call.id, msg, show_alert=not success)
+    if success:
+        show_building_details(call.message.chat.id, call.message.message_id,
+                              call.from_user.id, building_id)
+
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_collect_"))
+def cb_collect_building(call):
+    building_id = call.data.replace("bldg_collect_", "")
+    production, error = collect_building(call.from_user.id, building_id)
+    if error:
+        return bot.answer_callback_query(call.id, error, show_alert=True)
+
+    icons = {"food": "🍖", "wood": "🪵", "stone": "🪨",
+             "iron": "⛏️", "horse": "🐎", "science": "📚"}
+    parts = [f"{icons.get(r, r)} +{amt:,} {r}" for r, amt in production.items()]
+
+    bot.answer_callback_query(call.id, "✅ برداشت شد")
+    bot.send_message(call.message.chat.id,
+                     "💰 <b>برداشت موفق!</b>\n\n" + "\n".join(parts))
+
+
+@bot.callback_query_handler(func=lambda c: c.data == "bldg_back")
+def cb_bldg_back(call):
+    try:
+        bot.delete_message(call.message.chat.id, call.message.message_id)
+    except Exception:
+        pass
+    send_build_menu(call.message.chat.id, call.from_user.id)
+
+
+# ---------- Callbackهای ساده (باید LAST باشد) ----------
 @bot.callback_query_handler(func=lambda c: True)
 def other_callbacks(call):
     data = call.data
@@ -810,10 +1101,10 @@ def other_callbacks(call):
         bot.answer_callback_query(call.id, "این بخش به زودی فعال می‌شود ⏳")
 
 
+# ===============================================
 # ============================================================
-# بخش ۱۴: دیسپچر مرکزی دستورات (فارسی + انگلیسی)
+# بخش ۱۴: دیسپچر مرکزی دستورات
 # ============================================================
-# جدول مسیرها: کلید انگلیسی → تابع اجرا
 COMMAND_ROUTES = {
     "start":    start,
     "castle":   castle_handler,
@@ -821,9 +1112,9 @@ COMMAND_ROUTES = {
     "tech":     tech_handler,
     "marriage": marriage_menu,
     "help":     help_handler,
+    "economy":  economy_handler,
+    "build":    build_handler,
     "army":     not_ready,
-    "economy":  not_ready,
-    "build":    not_ready,
     "hero":     not_ready,
     "quest":    not_ready,
     "shop":     not_ready,
@@ -832,25 +1123,19 @@ COMMAND_ROUTES = {
 
 @bot.message_handler(func=lambda m: m.text and not m.reply_to_message)
 def command_dispatcher(message):
-    """
-    تنها نقطه ورود برای دستورات متنی.
-    هم /castle انگلیسی و هم «قلعه» فارسی و هم «🏰 قلعه من» را می‌گیرد.
-    """
     text = message.text.strip()
     key = None
 
-    # حالت ۱: دستور انگلیسی با اسلش
     if text.startswith("/"):
         raw = text[1:].split("@")[0].split(" ")[0].lower()
         if raw in COMMAND_ROUTES:
             key = raw
 
-    # حالت ۲: دستور فارسی (با/بدون ایموجی)
     if not key:
         key = resolve_persian(text)
 
     if not key:
-        return  # متن ناشناخته — سکوت
+        return
 
     handler = COMMAND_ROUTES.get(key)
     if handler:
@@ -865,10 +1150,9 @@ if __name__ == "__main__":
     set_bot_commands()
     print("✅ دیتابیس و دستورات با موفقیت آماده شد")
 
-    # اجرای Flask در پس‌زمینه
     t = threading.Thread(target=run_flask)
     t.daemon = True
     t.start()
 
-    print("🤖 ربات شاهان پارس (نسخه یکپارچه + ازدواج) در حال اجرا...")
+    print("🤖 ربات شاهان پارس (نسخه یکپارچه + ازدواج + ساختمون) در حال اجرا...")
     bot.infinity_polling()
