@@ -141,6 +141,7 @@ BUILDINGS = {
 # ============================================================
 # بخش ۵: دیتابیس
 # ============================================================
+# ---------------------- تابع کمکی ALTER TABLE ----------------------
 def add_column_if_not_exists(cursor, table, column, definition):
     """اگه ستون وجود نداشته باشه، اضافه‌ش می‌کنه (بدون خطا)"""
     cursor.execute(f"PRAGMA table_info({table})")
@@ -210,7 +211,8 @@ def init_db():
     add_column_if_not_exists(c, "players", "horse",      "INTEGER DEFAULT 0")
     add_column_if_not_exists(c, "players", "science",    "INTEGER DEFAULT 0")
     add_column_if_not_exists(c, "players", "population", "INTEGER DEFAULT 100")
-add_column_if_not_exists(c, "players", "last_hourly_income", "TEXT")
+    add_column_if_not_exists(c, "players", "last_hourly_income", "TEXT")
+
     # --- جدول ساختمون‌ها ---
     c.execute('''CREATE TABLE IF NOT EXISTS buildings (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
