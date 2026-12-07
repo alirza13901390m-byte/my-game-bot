@@ -62,40 +62,46 @@ DB_PATH = "shahan_pars.db"
 # ============================================================
 # بخش ۴: داده‌های بازی
 # ============================================================
-REALMS = {
-    "pars":  {"name": "پارس",  "desc": "سرزمین اصلی هخامنشیان"},
-    "mad":   {"name": "ماد",   "desc": "سرزمین کوهستانی و جنگلی"},
-    "parth": {"name": "پارت",  "desc": "سرزمین سواران ماهر"},
-    "sasan": {"name": "ساسان", "desc": "امپراتوری ساسانی"},
-    "elam":  {"name": "ایلام", "desc": "سرزمین ابریشم و تجارت"},
-}
-
-TECH_TREE = {
-    "agriculture": {
-        "name": "کشاورزی پیشرفته",
+BUILDINGS = {
+    "gold_mine": {
+        "name": "🪙 معدن طلا",
+        "desc": "تولید طلا",
         "max_level": 10,
-        "cost_base": {"gold": 200, "food": 100},
+        "base_production": {"gold": 100},
+        "upgrade_cost": {"gold": 100000},
+        "cost_multiplier": 1.75,
     },
-    "mining": {
-        "name": "معدن‌کاری",
+    "farm": {
+        "name": "🌾 مزرعه",
+        "desc": "تولید غذا",
         "max_level": 10,
-        "cost_base": {"gold": 250, "stone": 150},
+        "base_production": {"food": 50},
+        "upgrade_cost": {"gold": 75000},
+        "cost_multiplier": 1.75,
     },
-    "military_training": {
-        "name": "آموزش نظامی",
+    "lumberjack": {
+        "name": "🪵 چوب‌بری",
+        "desc": "تولید چوب",
         "max_level": 10,
-        "cost_base": {"gold": 400, "food": 200},
+        "base_production": {"wood": 30},
+        "upgrade_cost": {"gold": 75000},
+        "cost_multiplier": 1.75,
     },
-    "architecture": {
-        "name": "معماری ایرانی",
+    "quarry": {
+        "name": "⛏️ معدن سنگ",
+        "desc": "تولید سنگ",
         "max_level": 10,
-        "cost_base": {"stone": 300, "wood": 250},
+        "base_production": {"stone": 25},
+        "upgrade_cost": {"gold": 75000},
+        "cost_multiplier": 1.75,
     },
-    "second_wife": {
-        "name": "حرم‌سرای سلطنتی",
-        "max_level": 1,
-        "cost_base": {"gold": 50000, "gem": 200, "silk": 100},
-        "desc": "اجازه داشتن همسر دوم (فقط مردان)",
+    "iron_mine": {
+        "name": "⚒️ معدن آهن",
+        "desc": "تولید آهن",
+        "max_level": 10,
+        "base_production": {"iron": 10},
+        "upgrade_cost": {"gold": 75000},
+        "cost_multiplier": 1.75,
     },
 }
 
@@ -543,15 +549,21 @@ def collect_building(user_id, building_id):
 # ============================================================
 # بخش ۸: کیبوردها
 # ============================================================
-def main_reply_keyboard():
-    kb = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=2)
-    kb.add("🏰 قلعه من", "⚔️ ارتش من")
-    kb.add("🏗️ ساخت‌وساز", "💰 اقتصاد")
-    kb.add("💍 ازدواج", "👑 قهرمانان")
-    kb.add("📜 مأموریت‌ها", "🔬 فناوری")
-    kb.add("🛒 فروشگاه", "📊 وضعیت من")
+def main_inline_menu():
+    """منوی اصلی شیشه‌ای"""
+    kb = types.InlineKeyboardMarkup(row_width=2)
+    kb.add(
+        types.InlineKeyboardButton("🏰 قلعه من", callback_data="menu_castle"),
+        types.InlineKeyboardButton("💰 منابع", callback_data="menu_economy"),
+        types.InlineKeyboardButton("💍 ازدواج", callback_data="menu_marriage"),
+        types.InlineKeyboardButton("📊 وضعیت من", callback_data="menu_status"),
+        types.InlineKeyboardButton("🔬 فناوری", callback_data="menu_tech"),
+        types.InlineKeyboardButton("⚔️ ارتش من", callback_data="menu_army"),
+        types.InlineKeyboardButton("👑 قهرمانان", callback_data="menu_hero"),
+        types.InlineKeyboardButton("📜 مأموریت‌ها", callback_data="menu_quest"),
+        types.InlineKeyboardButton("🛒 فروشگاه", callback_data="menu_shop"),
+    )
     return kb
-
 
 def glassy_inline(*buttons):
     kb = types.InlineKeyboardMarkup()
@@ -734,9 +746,12 @@ def choose_realm(call):
         f"قلمرو: <b>{REALMS[realm]['name']}</b>",
         call.message.chat.id, call.message.message_id,
     )
-    bot.send_message(call.message.chat.id, "منوی اصلی آماده است:", reply_markup=main_reply_keyboard())
+    bot.send_message(call.message.chat.id, "منوی اصلی آماده است:", 
+# تو تابع start:
+bot.send_message(..., reply_markup=main_inline_menu())
 
-
+# تو تابع choose_realm:
+bot.send_message(call.message.chat.id, "منوی اصلی آماده است:", reply_markup=main_inline_menu())
 # ============================================================
 # بخش ۱۱: پیشنهاد ازدواج با ریپلای
 # ============================================================
@@ -858,7 +873,7 @@ def economy_handler(message):
     if not player:
         return bot.reply_to(message, "اول /start بزن.")
 
-    text = "<b>💰 اقتصاد و منابع</b>\n\n"
+    text = "<b>💰 منابع و اقتصاد</b>\n\n"
     text += "<b>منابع پایه:</b>\n"
     text += (f"🪙 طلا: {player['gold']:,}   🪵 چوب: {player['wood']:,}\n"
              f"🪨 سنگ: {player['stone']:,}   🍖 غذا: {player['food']:,}\n"
@@ -866,7 +881,11 @@ def economy_handler(message):
     text += "<b>منابع پیشرفته:</b>\n"
     text += format_new_resources(player)
 
-    bot.send_message(message.chat.id, text, reply_markup=main_reply_keyboard())
+    # دکمه شیشه‌ای برای ساخت و ساز
+    kb = types.InlineKeyboardMarkup()
+    kb.add(types.InlineKeyboardButton("🏗️ ورود به بخش ساخت و ساز", callback_data="menu_build"))
+
+    bot.send_message(message.chat.id, text, reply_markup=kb)
 
 
 def send_build_menu(chat_id, user_id, edit_message_id=None):
@@ -1141,37 +1160,37 @@ def propose_accept(call):
         return bot.answer_callback_query(call.id, "پیشنهاد پیدا نشد", show_alert=True)
 
     husband_id, wife_id, status = row
+    
     if status != "pending":
         conn.close()
         return bot.answer_callback_query(call.id, "این پیشنهاد دیگر معتبر نیست", show_alert=True)
-        if user_id not in (husband_id, wife_id):
-            conn.close()
-            return bot.answer_callback_query(call.id, "این پیشنهاد برای شما نیست", show_alert=True)
+        
+    if user_id not in (husband_id, wife_id):
+        conn.close()
+        return bot.answer_callback_query(call.id, "این پیشنهاد برای شما نیست", show_alert=True)
 
-        # چک کردن اینکه هنوز مجرد هستند
-        if get_marriage(husband_id) or get_marriage(wife_id):
-            c.execute("UPDATE marriages SET status='cancelled' WHERE id=?", (marriage_id,))
-            conn.commit()
-            conn.close()
-            return bot.answer_callback_query(call.id, "یکی از طرفین قبلاً متأهل شده", show_alert=True)
-
-        c.execute('''UPDATE marriages SET status='married', marriage_date=? WHERE id=?''',
-                  (datetime.now().isoformat(), marriage_id))
+    if get_marriage(husband_id) or get_marriage(wife_id):
+        c.execute("UPDATE marriages SET status='cancelled' WHERE id=?", (marriage_id,))
         conn.commit()
         conn.close()
+        return bot.answer_callback_query(call.id, "یکی از طرفین قبلاً متأهل شده", show_alert=True)
 
-        bot.answer_callback_query(call.id, "✅ ازدواج ثبت شد!")
-        bot.edit_message_text(
-            "💍 <b>ازدواج با موفقیت ثبت شد!</b>\n\nتبریک می‌گویم 🎉",
-            call.message.chat.id, call.message.message_id
-        )
+    c.execute('''UPDATE marriages SET status='married', marriage_date=? WHERE id=?''',
+              (datetime.now().isoformat(), marriage_id))
+    conn.commit()
+    conn.close()
 
-        # اطلاع به طرف مقابل
-        other_id = wife_id if user_id == husband_id else husband_id
-        try:
-            bot.send_message(other_id, f"🎉 پیشنهاد ازدواج شما توسط {call.from_user.first_name} پذیرفته شد!")
-        except Exception:
-            pass
+    bot.answer_callback_query(call.id, "✅ ازدواج ثبت شد!")
+    bot.edit_message_text(
+        "💍 <b>ازدواج با موفقیت ثبت شد!</b>\n\nتبریک می‌گویم 🎉",
+        call.message.chat.id, call.message.message_id
+    )
+
+    other_id = wife_id if user_id == husband_id else husband_id
+    try:
+        bot.send_message(other_id, f"🎉 پیشنهاد ازدواج شما توسط {call.from_user.first_name} پذیرفته شد!")
+    except Exception:
+        pass
 
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("propose_reject_"))
@@ -1217,6 +1236,152 @@ def propose_reject(call):
         pass
 
 
+# ---------- ساختمون ----------
+@bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_buy_"))
+def cb_buy_building(call):
+    building_id = call.data.replace("bldg_buy_", "")
+    success, msg = buy_building(call.from_user.id, building_id)
+    bot.answer_callback_query(call.id, msg, show_alert=not success)
+    if success:
+        send_build_menu(call.message.chat.id, call.from_user.id, call.message.message_id)
+
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_manage_"))
+def cb_manage_building(call):
+    building_id = call.data.replace("bldg_manage_", "")
+    show_building_details(call.message.chat.id, call.message.message_id,
+                          call.from_user.id, building_id)
+
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_upgrade_"))
+def cb_upgrade_building(call):
+    building_id = call.data.replace("bldg_upgrade_", "")
+    success, msg = upgrade_building(call.from_user.id, building_id)
+    bot.answer_callback_query(call.id, msg, show_alert=not success)
+    if success:
+        show_building_details(call.message.chat.id, call.message.message_id,
+                              call.from_user.id, building_id)
+
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_collect_"))
+def cb_collect_building(call):
+    building_id = call.data.replace("bldg_collect_", "")
+    production, error = collect_building(call.from_user.id, building_id)
+    if error:
+        return bot.answer_callback_query(call.id, error, show_alert=True)
+
+    icons = {"food": "🍖", "wood": "🪵", "stone": "🪨",
+             "iron": "⛏️", "horse": "🐎", "science": "📚", "gold": "🪙"}
+    parts = [f"{icons.get(r, r)} +{amt:,} {r}" for r, amt in production.items()]
+
+    bot.answer_callback_query(call.id, "✅ برداشت شد")
+    bot.send_message(call.message.chat.id,
+                     "💰 <b>برداشت موفق!</b>\n\n" + "\n".join(parts))
+
+
+@bot.callback_query_handler(func=lambda c: c.data == "bldg_back")
+def cb_bldg_back(call):
+    try:
+        bot.delete_message(call.message.chat.id, call.message.message_id)
+    except Exception:
+        pass
+    send_build_menu(call.message.chat.id, call.from_user.id)
+
+# ============================================================
+# کالبک‌های منوی شیشه‌ای اصلی
+# ============================================================
+@bot.callback_query_handler(func=lambda c: c.data.startswith("menu_"))
+def cb_main_menu(call):
+    action = call.data.replace("menu_", "")
+    user_id = call.from_user.id
+    chat_id = call.message.chat.id
+    msg_id = call.message.message_id
+
+    if action == "castle":
+        player = get_player(user_id)
+        text = (f"<b>🏰 قلعه سلطنتی سطح {player['castle_level']}</b>\n\n"
+                f"فرمانروا: {player['name']}\n"
+                f"قلمرو: {REALMS.get(player['realm'], {}).get('name', '-')}\n\n"
+                f"{format_resources(player)}")
+        kb = types.InlineKeyboardMarkup()
+        kb.add(types.InlineKeyboardButton("🔙 بازگشت به منو", callback_data="menu_back"))
+        bot.edit_message_text(text, chat_id, msg_id, reply_markup=kb)
+
+    elif action == "economy":
+        player = get_player(user_id)
+        text = "<b>💰 منابع و اقتصاد</b>\n\n"
+        text += (f"🪙 طلا: {player['gold']:,}   🪵 چوب: {player['wood']:,}\n"
+                 f"🪨 سنگ: {player['stone']:,}   🍖 غذا: {player['food']:,}\n"
+                 f"💎 جواهر: {player['gem']:,}   🧵 ابریشم: {player['silk']:,}\n\n")
+        text += format_new_resources(player)
+        
+        kb = types.InlineKeyboardMarkup(row_width=1)
+        kb.add(types.InlineKeyboardButton("🏗️ ورود به بخش ساخت و ساز", callback_data="menu_build"))
+        kb.add(types.InlineKeyboardButton("🔙 بازگشت به منو", callback_data="menu_back"))
+        bot.edit_message_text(text, chat_id, msg_id, reply_markup=kb)
+
+    elif action == "build":
+        send_build_menu(chat_id, user_id, msg_id)
+
+    elif action == "status":
+        player = get_player(user_id)
+        text = (f"<b>📊 وضعیت فرمانروا {player['name']}</b>\n\n"
+                f"⭐ سطح: {player['level']}\n"
+                f"🏰 قلعه: سطح {player['castle_level']}\n\n"
+                f"{format_resources(player)}\n\n"
+                f"{format_new_resources(player)}")
+        kb = types.InlineKeyboardMarkup()
+        kb.add(types.InlineKeyboardButton("🔙 بازگشت به منو", callback_data="menu_back"))
+        bot.edit_message_text(text, chat_id, msg_id, reply_markup=kb)
+
+    elif action == "marriage":
+        # بستن پیام و اجرای تابع ازدواج
+        bot.delete_message(chat_id, msg_id)
+        class FakeMessage:
+            def __init__(self, chat_id, user_id):
+                self.chat = type('obj', (object,), {'id': chat_id})
+                self.from_user = type('obj', (object,), {'id': user_id})
+        marriage_menu(FakeMessage(chat_id, user_id))
+
+    elif action == "back":
+        bot.edit_message_text("🏰 <b>منوی اصلی شاهان پارس</b>\n\nیک گزینه را انتخاب کنید:", 
+                              chat_id, msg_id, reply_markup=main_inline_menu())
+
+    else:
+        bot.answer_callback_query(call.id, "⏳ این بخش به زودی فعال می‌شود.")
+
+
+# ============================================================
+# سایر Callbackهای ساده (باید همیشه آخر باشد)
+# ============================================================
+@bot.callback_query_handler(func=lambda c: True)
+def other_callbacks(call):
+    data = call.data
+
+    if data == "marriage_rules":
+        bot.answer_callback_query(call.id)
+        bot.send_message(call.message.chat.id,
+            "<b>📜 قوانین ازدواج</b>\n\n"
+            "• پیشنهاد ازدواج با ریپلای کردن و نوشتن کلمه «ازدواج»\n"
+            "• بعد از طلاق فقط ۱ روز عده وجود دارد\n"
+            "• اگر ۷ روز رابطه نداشته باشید، وضعیت بیوه می‌شوید\n"
+            "• همسر دوم فقط با تحقیق «حرم‌سرای سلطنتی» و برای مردان")
+
+    elif data == "my_proposals":
+        bot.answer_callback_query(call.id, "بخش پیشنهادات به زودی کامل می‌شود.", show_alert=True)
+
+    elif data == "my_children":
+        bot.answer_callback_query(call.id, "لیست فرزندان به زودی اضافه می‌شود.", show_alert=True)
+
+    elif data == "cancel":
+        bot.answer_callback_query(call.id, "لغو شد.")
+        try:
+            bot.delete_message(call.message.chat.id, call.message.message_id)
+        except Exception:
+            pass
+
+    else:
+        bot.answer_callback_query(call.id, "⏳ این بخش به زودی فعال می‌شود")
 # ---------- ساختمون ----------
 @bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_buy_"))
 def cb_buy_building(call):
@@ -1332,6 +1497,17 @@ def other_callbacks(call):
 # ============================================================
 # بخش ۱۴: دیسپچر مرکزی دستورات
 # ============================================================
+
+# اضافه کردن دستورات جدید به دیکشنری
+PERSIAN_ALIASES.update({
+    "منو": "start",
+    "منابع": "economy",
+    "ساخت": "build",
+    "قلعه": "castle",
+    "وضعیت": "status",
+    "ازدواج": "marriage",
+})
+
 COMMAND_ROUTES = {
     "start":    start,
     "castle":   castle_handler,
@@ -1381,5 +1557,5 @@ if __name__ == "__main__":
     t.daemon = True
     t.start()
 
-    print("🤖 ربات شاهان پارس (نسخه یکپارچه + ازدواج + ساختمون) در حال اجرا...")
+    print("🤖 ربات شاهان پارس در حال اجرا...")
     bot.infinity_polling()
