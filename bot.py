@@ -28,7 +28,7 @@ import os
 import sqlite3
 import threading
 import random
-from datetime import datetime
+from datetime import datetime, timedelta
 import telebot
 from telebot import types
 from flask import Flask
@@ -210,7 +210,7 @@ def init_db():
     add_column_if_not_exists(c, "players", "horse",      "INTEGER DEFAULT 0")
     add_column_if_not_exists(c, "players", "science",    "INTEGER DEFAULT 0")
     add_column_if_not_exists(c, "players", "population", "INTEGER DEFAULT 100")
-
+add_column_if_not_exists(c, "players", "last_hourly_income", "TEXT")
     # --- جدول ساختمون‌ها ---
     c.execute('''CREATE TABLE IF NOT EXISTS buildings (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -234,9 +234,38 @@ def get_player(user_id):
     c = conn.cursor()
     c.execute("SELECT * FROM players WHERE user_id=?", (user_id,))
     row = c.fetchone()
-    conn.close()
-    return dict(row) if row else None
+    if not row:
+        conn.close()
+        return None
 
+    player = dict(row)
+
+    # ---- اعمال درآمد ساعتی (اگه یه ساعت گذشته) ----
+    last_income = player.get("last_hourly_income")
+    if last_income:
+        try:
+            last = datetime.fromisoformat(last_income)
+            elapsed_seconds = (datetime.now() - last).total_seconds()
+            hours_passed = int(elapsed_seconds // 3600)
+
+            if hours_passed >= 1:
+                income = calculate_hourly_income(player["level"])
+                for res, amount in income.items():
+                    total = amount * hours_passed
+                    c.execute(f"UPDATE players SET {res} = {res} + ? WHERE user_id=?",
+                              (total, user_id))
+                    player[res] = player.get(res, 0) + total
+
+                new_time = last + timedelta(hours=hours_passed)
+                c.execute("UPDATE players SET last_hourly_income=? WHERE user_id=?",
+                          (new_time.isoformat(), user_id))
+                player["last_hourly_income"] = new_time.isoformat()
+                conn.commit()
+        except Exception:
+            pass
+
+    conn.close()
+    return player
 
 def save_player(player):
     conn = sqlite3.connect(DB_PATH)
@@ -244,18 +273,18 @@ def save_player(player):
     c.execute('''INSERT OR REPLACE INTO players 
         (user_id,username,name,gender,realm,level,xp,gold,wood,stone,food,gem,silk,
          castle_level,last_collect,last_relation,divorce_date,created_at,
-         iron,horse,science,population)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+         iron,horse,science,population,last_hourly_income)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
         (player["user_id"], player.get("username"), player.get("name"), player.get("gender"),
          player.get("realm"), player["level"], player["xp"], player["gold"], player["wood"],
          player["stone"], player["food"], player["gem"], player["silk"], player["castle_level"],
          player.get("last_collect"), player.get("last_relation"), player.get("divorce_date"),
          player.get("created_at"),
          player.get("iron", 0), player.get("horse", 0),
-         player.get("science", 0), player.get("population", 100)))
+         player.get("science", 0), player.get("population", 100),
+         player.get("last_hourly_income")))
     conn.commit()
     conn.close()
-
 
 def format_resources(player):
     return (f"🪙 {player['gold']:,}   🪵 {player['wood']:,}   🪨 {player['stone']:,}\n"
@@ -267,7 +296,28 @@ def format_new_resources(player):
             f"🐎 اسب: {player.get('horse', 0):,}\n"
             f"📚 علم: {player.get('science', 0):,}   "
             f"👥 جمعیت: {player.get('population', 100):,}")
+# ============================================================
+# تابع محاسبه درآمد ساعتی بر اساس سطح
+# ============================================================
+HOURLY_BASE_NORMAL = 50_000
+HOURLY_BASE_GOLD = 10_000
+LEVEL_MULTIPLIER = 1.5
 
+
+def calculate_hourly_income(level):
+    multiplier = LEVEL_MULTIPLIER ** (level - 1)
+    return {
+        "gold":       int(HOURLY_BASE_GOLD * multiplier),
+        "wood":       int(HOURLY_BASE_NORMAL * multiplier),
+        "stone":      int(HOURLY_BASE_NORMAL * multiplier),
+        "food":       int(HOURLY_BASE_NORMAL * multiplier),
+        "gem":        int(HOURLY_BASE_NORMAL * multiplier),
+        "silk":       int(HOURLY_BASE_NORMAL * multiplier),
+        "iron":       int(HOURLY_BASE_NORMAL * multiplier),
+        "horse":      int(HOURLY_BASE_NORMAL * multiplier),
+        "science":    int(HOURLY_BASE_NORMAL * multiplier),
+        "population": int(HOURLY_BASE_NORMAL * multiplier),
+    }
 
 # ============================================================
 # بخش ۷: توابع کمکی ازدواج
@@ -629,21 +679,23 @@ def choose_realm(call):
     name = call.from_user.first_name or "فرمانروا"
 
     player = {
-        "user_id": user_id,
-        "username": call.from_user.username,
-        "name": name,
-        "gender": gender,
-        "realm": realm,
-        "level": 1,
-        "xp": 0,
-        "gold": 800, "wood": 600, "stone": 500, "food": 1000,
-        "gem": 30, "silk": 10,
-        "castle_level": 1,
-        "last_collect": datetime.now().isoformat(),
-        "last_relation": None,
-        "divorce_date": None,
-        "created_at": datetime.now().isoformat(),
-    }
+    "user_id": user_id,
+    "username": call.from_user.username,
+    "name": name,
+    "gender": gender,
+    "realm": realm,
+    "level": 1,
+    "xp": 0,
+    "gold": 800, "wood": 600, "stone": 500, "food": 1000,
+    "gem": 30, "silk": 10,
+    "iron": 0, "horse": 0, "science": 0, "population": 100,
+    "castle_level": 1,
+    "last_collect": datetime.now().isoformat(),
+    "last_relation": None,
+    "divorce_date": None,
+    "created_at": datetime.now().isoformat(),
+    "last_hourly_income": datetime.now().isoformat(),
+}
     save_player(player)
 
     bot.edit_message_text(
