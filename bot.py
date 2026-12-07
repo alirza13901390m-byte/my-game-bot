@@ -60,7 +60,7 @@ DB_PATH = "shahan_pars.db"
 
 # ============================================================
 # بخش ۴: داده‌های بازی
-# ============================================================
+# =========================================================
 REALMS = {
     "pars":  {"name": "پارس",  "desc": "سرزمین اصلی هخامنشیان"},
     "mad":   {"name": "ماد",   "desc": "سرزمین کوهستانی و جنگلی"},
@@ -98,10 +98,57 @@ TECH_TREE = {
     },
 }
 
+# ---------------------- داده‌های ساختمون‌ها ----------------------
+MAX_ACCUMULATION_HOURS = 8  # حداکثر ۸ ساعت تولید انبار می‌شه
+
+BUILDINGS = {
+    "farm": {
+        "name": "🌾 مزرعه",
+        "desc": "تولید غذا",
+        "max_level": 10,
+        "base_production": {"food": 50},
+        "upgrade_cost": {"gold": 500, "wood": 200, "stone": 100},
+        "cost_multiplier": 1.5,
+    },
+    "lumberjack": {
+        "name": "🪵 چوب‌بری",
+        "desc": "تولید چوب",
+        "max_level": 10,
+        "base_production": {"wood": 30},
+        "upgrade_cost": {"gold": 400, "stone": 150},
+        "cost_multiplier": 1.5,
+    },
+    "quarry": {
+        "name": "⛏️ معدن سنگ",
+        "desc": "تولید سنگ",
+        "max_level": 10,
+        "base_production": {"stone": 25},
+        "upgrade_cost": {"gold": 450, "wood": 200},
+        "cost_multiplier": 1.5,
+    },
+    "iron_mine": {
+        "name": "⚒️ معدن آهن",
+        "desc": "تولید آهن",
+        "max_level": 10,
+        "base_production": {"iron": 10},
+        "upgrade_cost": {"gold": 800, "stone": 300, "wood": 200},
+        "cost_multiplier": 1.6,
+    },
+}
+
 
 # ============================================================
 # بخش ۵: دیتابیس
 # ============================================================
+# ---------------------- تابع کمکی ALTER TABLE ----------------------
+def add_column_if_not_exists(cursor, table, column, definition):
+    """اگه ستون وجود نداشته باشه، اضافه‌ش می‌کنه (بدون خطا)"""
+    cursor.execute(f"PRAGMA table_info({table})")
+    columns = [row[1] for row in cursor.fetchall()]
+    if column not in columns:
+        cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+
 def init_db():
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
@@ -158,10 +205,24 @@ def init_db():
         PRIMARY KEY (user_id, tech_id)
     )''')
 
+    # --- ستون‌های منابع جدید به جدول players ---
+    add_column_if_not_exists(c, "players", "iron",       "INTEGER DEFAULT 0")
+    add_column_if_not_exists(c, "players", "horse",      "INTEGER DEFAULT 0")
+    add_column_if_not_exists(c, "players", "science",    "INTEGER DEFAULT 0")
+    add_column_if_not_exists(c, "players", "population", "INTEGER DEFAULT 100")
+
+    # --- جدول ساختمون‌ها ---
+    c.execute('''CREATE TABLE IF NOT EXISTS buildings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        building_id TEXT,
+        level INTEGER DEFAULT 1,
+        last_collect TEXT,
+        UNIQUE(user_id, building_id)
+    )''')
+
     conn.commit()
     conn.close()
-
-
 # ============================================================
 # بخش ۶: توابع کمکی بازیکن
 # ============================================================
