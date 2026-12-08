@@ -741,17 +741,12 @@ def choose_realm(call):
     conn.close()
 
     bot.edit_message_text(
-        f"✅ ثبت‌نام کامل شد!\n"
-        f"جنسیت: {'مرد' if gender == 'male' else 'زن'}\n"
-        f"قلمرو: <b>{REALMS[realm]['name']}</b>",
-        call.message.chat.id, call.message.message_id,
-    )
-    bot.send_message(call.message.chat.id, "منوی اصلی آماده است:", reply_markup=main_inline_menu())
-bot.send_message(..., reply_markup=main_inline_menu())
-
-# تو تابع choose_realm:
+    f"✅ ثبت‌نام کامل شد!\n"
+    f"جنسیت: {'مرد' if gender == 'male' else 'زن'}\n"
+    f"قلمرو: <b>{REALMS[realm]['name']}</b>",
+    call.message.chat.id, call.message.message_id,
+)
 bot.send_message(call.message.chat.id, "منوی اصلی آماده است:", reply_markup=main_inline_menu())
-# ============================================================
 # بخش ۱۱: پیشنهاد ازدواج با ریپلای
 # ============================================================
 @bot.message_handler(func=lambda m: (
