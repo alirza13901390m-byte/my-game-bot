@@ -1022,7 +1022,6 @@ def marriage_menu(message):
 # بخش ۱۳: هندلرهای Callback
 # ============================================================
 
-# ---------- ازدواج ----------
 @bot.callback_query_handler(func=lambda c: c.data == "relation_menu")
 def relation_menu(call):
     kb = types.InlineKeyboardMarkup(row_width=1)
@@ -1141,7 +1140,6 @@ def joint_command(call):
         pass
 
 
-# ---------- پیشنهاد ازدواج (قبول / رد) ----------
 @bot.callback_query_handler(func=lambda c: c.data.startswith("propose_accept_"))
 def propose_accept(call):
     try:
@@ -1150,7 +1148,6 @@ def propose_accept(call):
         return bot.answer_callback_query(call.id, "خطا در شناسایی پیشنهاد", show_alert=True)
 
     user_id = call.from_user.id
-
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("SELECT husband_id, wife_id, status FROM marriages WHERE id=?", (marriage_id,))
@@ -1163,7 +1160,7 @@ def propose_accept(call):
     
     if status != "pending":
         conn.close()
-        return bot.answer_callback_query(call.id, "این پیشنهاد دیگر معتبر نیست", show_alert=True)
+        return bot.answer_callback_query(call.id, "این پیشنهاد معتبر نیست", show_alert=True)
         
     if user_id not in (husband_id, wife_id):
         conn.close()
@@ -1181,10 +1178,8 @@ def propose_accept(call):
     conn.close()
 
     bot.answer_callback_query(call.id, "✅ ازدواج ثبت شد!")
-    bot.edit_message_text(
-        "💍 <b>ازدواج با موفقیت ثبت شد!</b>\n\nتبریک می‌گویم 🎉",
-        call.message.chat.id, call.message.message_id
-    )
+    bot.edit_message_text("💍 <b>ازدواج با موفقیت ثبت شد!</b>\n\nتبریک می‌گویم 🎉",
+                          call.message.chat.id, call.message.message_id)
 
     other_id = wife_id if user_id == husband_id else husband_id
     try:
@@ -1201,7 +1196,6 @@ def propose_reject(call):
         return bot.answer_callback_query(call.id, "خطا در شناسایی پیشنهاد", show_alert=True)
 
     user_id = call.from_user.id
-
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("SELECT husband_id, wife_id, status FROM marriages WHERE id=?", (marriage_id,))
@@ -1213,7 +1207,7 @@ def propose_reject(call):
     husband_id, wife_id, status = row
     if status != "pending":
         conn.close()
-        return bot.answer_callback_query(call.id, "این پیشنهاد دیگر معتبر نیست", show_alert=True)
+        return bot.answer_callback_query(call.id, "این پیشنهاد معتبر نیست", show_alert=True)
 
     if user_id not in (husband_id, wife_id):
         conn.close()
@@ -1224,10 +1218,7 @@ def propose_reject(call):
     conn.close()
 
     bot.answer_callback_query(call.id, "پیشنهاد رد شد")
-    bot.edit_message_text(
-        "❌ پیشنهاد ازدواج رد شد.",
-        call.message.chat.id, call.message.message_id
-    )
+    bot.edit_message_text("❌ پیشنهاد ازدواج رد شد.", call.message.chat.id, call.message.message_id)
 
     other_id = wife_id if user_id == husband_id else husband_id
     try:
@@ -1236,7 +1227,6 @@ def propose_reject(call):
         pass
 
 
-# ---------- ساختمون ----------
 @bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_buy_"))
 def cb_buy_building(call):
     building_id = call.data.replace("bldg_buy_", "")
@@ -1249,8 +1239,7 @@ def cb_buy_building(call):
 @bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_manage_"))
 def cb_manage_building(call):
     building_id = call.data.replace("bldg_manage_", "")
-    show_building_details(call.message.chat.id, call.message.message_id,
-                          call.from_user.id, building_id)
+    show_building_details(call.message.chat.id, call.message.message_id, call.from_user.id, building_id)
 
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_upgrade_"))
@@ -1259,8 +1248,7 @@ def cb_upgrade_building(call):
     success, msg = upgrade_building(call.from_user.id, building_id)
     bot.answer_callback_query(call.id, msg, show_alert=not success)
     if success:
-        show_building_details(call.message.chat.id, call.message.message_id,
-                              call.from_user.id, building_id)
+        show_building_details(call.message.chat.id, call.message.message_id, call.from_user.id, building_id)
 
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_collect_"))
@@ -1270,13 +1258,11 @@ def cb_collect_building(call):
     if error:
         return bot.answer_callback_query(call.id, error, show_alert=True)
 
-    icons = {"food": "🍖", "wood": "🪵", "stone": "🪨",
-             "iron": "⛏️", "horse": "🐎", "science": "📚", "gold": "🪙"}
+    icons = {"food": "🍖", "wood": "🪵", "stone": "🪨", "iron": "⛏️", "horse": "🐎", "science": "📚", "gold": "🪙"}
     parts = [f"{icons.get(r, r)} +{amt:,} {r}" for r, amt in production.items()]
 
     bot.answer_callback_query(call.id, "✅ برداشت شد")
-    bot.send_message(call.message.chat.id,
-                     "💰 <b>برداشت موفق!</b>\n\n" + "\n".join(parts))
+    bot.send_message(call.message.chat.id, "💰 <b>برداشت موفق!</b>\n\n" + "\n".join(parts))
 
 
 @bot.callback_query_handler(func=lambda c: c.data == "bldg_back")
@@ -1288,7 +1274,6 @@ def cb_bldg_back(call):
     send_build_menu(call.message.chat.id, call.from_user.id)
 
 
-# ---------- کالبک‌های منوی شیشه‌ای ----------
 @bot.callback_query_handler(func=lambda c: c.data.startswith("menu_"))
 def cb_main_menu(call):
     action = call.data.replace("menu_", "")
@@ -1313,7 +1298,6 @@ def cb_main_menu(call):
                  f"🪨 سنگ: {player['stone']:,}   🍖 غذا: {player['food']:,}\n"
                  f"💎 جواهر: {player['gem']:,}   🧵 ابریشم: {player['silk']:,}\n\n")
         text += format_new_resources(player)
-        
         kb = types.InlineKeyboardMarkup(row_width=1)
         kb.add(types.InlineKeyboardButton("🏗️ ورود به بخش ساخت و ساز", callback_data="menu_build"))
         kb.add(types.InlineKeyboardButton("🔙 بازگشت به منو", callback_data="menu_back"))
@@ -1334,7 +1318,6 @@ def cb_main_menu(call):
         bot.edit_message_text(text, chat_id, msg_id, reply_markup=kb)
 
     elif action == "marriage":
-        # ساخت یک پیام فیک برای فراخوانی تابع اصلی ازدواج
         class FakeChat:
             def __init__(self, cid): self.id = cid
         class FakeUser:
@@ -1350,47 +1333,33 @@ def cb_main_menu(call):
     elif action == "back":
         bot.edit_message_text("🏰 <b>منوی اصلی شاهان پارس</b>\n\nیک گزینه را انتخاب کنید:", 
                               chat_id, msg_id, reply_markup=main_inline_menu())
-
     else:
         bot.answer_callback_query(call.id, "⏳ این بخش به زودی فعال می‌شود.")
 
 
-# ---------- سایر Callbackهای ساده (باید همیشه آخر باشد) ----------
 @bot.callback_query_handler(func=lambda c: True)
 def other_callbacks(call):
     data = call.data
-
     if data == "marriage_rules":
         bot.answer_callback_query(call.id)
-        bot.send_message(call.message.chat.id,
-            "<b>📜 قوانین ازدواج</b>\n\n"
-            "• پیشنهاد ازدواج با ریپلای کردن و نوشتن کلمه «ازدواج»\n"
-            "• بعد از طلاق فقط ۱ روز عده وجود دارد\n"
-            "• اگر ۷ روز رابطه نداشته باشید، وضعیت بیوه می‌شوید\n"
-            "• همسر دوم فقط با تحقیق «حرم‌سرای سلطنتی» و برای مردان")
-
+        bot.send_message(call.message.chat.id, "<b>📜 قوانین ازدواج</b>\n\n• پیشنهاد ازدواج با ریپلای کردن و نوشتن کلمه «ازدواج»\n• بعد از طلاق فقط ۱ روز عده وجود دارد\n• اگر ۷ روز رابطه نداشته باشید، وضعیت بیوه می‌شوید\n• همسر دوم فقط با تحقیق «حرم‌سرای سلطنتی» و برای مردان")
     elif data == "my_proposals":
         bot.answer_callback_query(call.id, "بخش پیشنهادات به زودی کامل می‌شود.", show_alert=True)
-
     elif data == "my_children":
         bot.answer_callback_query(call.id, "لیست فرزندان به زودی اضافه می‌شود.", show_alert=True)
-
     elif data == "cancel":
         bot.answer_callback_query(call.id, "لغو شد.")
         try:
             bot.delete_message(call.message.chat.id, call.message.message_id)
         except Exception:
             pass
-
     else:
         bot.answer_callback_query(call.id, "⏳ این بخش به زودی فعال می‌شود")
-
 
 # ============================================================
 # بخش ۱۴: دیسپچر مرکزی دستورات
 # ============================================================
 
-# اضافه کردن دستورات جدید به دیکشنری
 PERSIAN_ALIASES.update({
     "منو": "start",
     "منابع": "economy",
