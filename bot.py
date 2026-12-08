@@ -354,14 +354,23 @@ def show_castle(chat_id, user_id, msg_id=None):
 
 def show_economy(chat_id, user_id, msg_id=None):
     player = get_player(user_id)
-    text = f"<b>💰 منابع و اقتصاد</b>\n\n{format_resources(player)}"
+    text = (f"<b>💰 منابع و اقتصاد</b>\n\n"
+            f"🏰 سطح قلعه: {player['castle_level']}\n"
+            f"⭐ سطح بازیکن: {player['level']}\n\n"
+            f"{format_resources(player)}\n\n"
+            f"<b>📈 درآمد ساعتی پایه:</b>\n"
+            f"🪙 +10,000 طلا\n"
+            f"📦 +50,000 بقیه منابع (با هر لول ۱.۵ برابر میشه)")
+    
     kb = types.InlineKeyboardMarkup(row_width=1)
     kb.add(types.InlineKeyboardButton("🏗️ ورود به بخش ساخت و ساز", callback_data="menu_build"))
     kb.add(types.InlineKeyboardButton("🔙 بازگشت به منو", callback_data="menu_back"))
+    
     if msg_id:
         try: bot.edit_message_text(text, chat_id, msg_id, reply_markup=kb)
         except: pass
-    else: bot.send_message(chat_id, text, reply_markup=kb)
+    else: 
+        bot.send_message(chat_id, text, reply_markup=kb)
 
 def show_status(chat_id, user_id, msg_id=None):
     player = get_player(user_id)
@@ -616,15 +625,167 @@ def cb_propose(call):
 
 
 # ============================================================
-# بخش ۱۱: سایر کالبک‌ها و دیسپچر
+# بخش ۱۰: هندلر پیشنهاد و کالبک‌های ازدواج
+# ============================================================
+@bot.message_handler(func=lambda m: m.reply_to_message and m.text and m.text.strip() in ["ازدواج", "💍 ازدواج"])
+def propose_by_reply(message):
+    user_id, target_id = message.from_user.id, message.reply_to_message.from_user.id
+    if user_id == target_id: 
+        return bot.reply_to(message, "نمی‌تونی به خودت پیشنهاد بدی!")
+    if get_marriage(user_id) or get_marriage(target_id): 
+        return bot.reply_to(message, "یکی از طرفین متأهل است.")
+
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("INSERT INTO marriages (husband_id, wife_id, status, proposal_date, love_level) VALUES (?, ?, 'pending', ?, 40)", (user_id, target_id, datetime.now().isoformat()))
+    marriage_id = c.lastrowid
+    conn.commit()
+    conn.close()
+
+    bot.reply_to(message, "✅ پیشنهاد ارسال شد.")
+    
+    kb = types.InlineKeyboardMarkup()
+    kb.add(
+        types.InlineKeyboardButton("✅ قبول", callback_data=f"propose_accept_{marriage_id}"), 
+        types.InlineKeyboardButton("❌ رد", callback_data=f"propose_reject_{marriage_id}")
+    )
+    try: 
+        bot.send_message(target_id, "💍 <b>پیشنهاد ازدواج جدید</b>\n\nآیا این پیشنهاد را می‌پذیرید؟", reply_markup=kb)
+    except: 
+        pass
+
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("propose_"))
+def cb_propose(call):
+    action = "accept" if "accept" in call.data else "reject"
+    m_id = int(call.data.split("_")[-1])
+    
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT status FROM marriages WHERE id=?", (m_id,))
+    row = c.fetchone()
+    
+    if not row or row[0] != 'pending': 
+        conn.close()
+        return bot.answer_callback_query(call.id, "نامعتبر", show_alert=True)
+    
+    if action == "accept":
+        c.execute("UPDATE marriages SET status='married', marriage_date=? WHERE id=?", (datetime.now().isoformat(), m_id))
+        bot.edit_message_text("💍 ازدواج ثبت شد! 🎉", call.message.chat.id, call.message.message_id)
+    else:
+        c.execute("UPDATE marriages SET status='rejected' WHERE id=?", (m_id,))
+        bot.edit_message_text("❌ پیشنهاد رد شد.", call.message.chat.id, call.message.message_id)
+    
+    conn.commit()
+    conn.close()
+
+
+@bot.callback_query_handler(func=lambda c: c.data == "relation_menu")
+def relation_menu(call):
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    kb.add(
+        types.InlineKeyboardButton("❤️ رابطه با پیشگیری (فقط +علاقه)", callback_data="relation_safe"),
+        types.InlineKeyboardButton("💕 رابطه بدون پیشگیری (شانس فرزند)", callback_data="relation_risk"),
+        types.InlineKeyboardButton("🔙 بازگشت", callback_data="menu_marriage")
+    )
+    bot.edit_message_text("نوع رابطه را انتخاب کنید:", call.message.chat.id, call.message.message_id, reply_markup=kb)
+
+
+@bot.callback_query_handler(func=lambda c: c.data in ["relation_safe", "relation_risk"])
+def do_relation(call):
+    user_id = call.from_user.id
+    spouse_id = get_spouse_id(user_id)
+    if not spouse_id:
+        return bot.answer_callback_query(call.id, "همسر نداری!", show_alert=True)
+
+    m = get_marriage(user_id)
+    love = m[8] or 50
+    new_love = min(100, love + random.randint(4, 9))
+
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("UPDATE marriages SET love_level=?, last_relation=? WHERE id=?", (new_love, datetime.now().isoformat(), m[0]))
+    c.execute("UPDATE players SET last_relation=? WHERE user_id=?", (datetime.now().isoformat(), user_id))
+    c.execute("UPDATE players SET last_relation=? WHERE user_id=?", (datetime.now().isoformat(), spouse_id))
+
+    text = f"❤️ رابطه انجام شد!\nعلاقه: {love} → <b>{new_love}</b>"
+
+    # شانس بچه‌دار شدن
+    if call.data == "relation_risk" and new_love >= 55 and random.random() < 0.28:
+        gender = random.choice(["پسر", "دختر"])
+        talent = random.choice(["نظامی", "اقتصادی", "دیپلماتیک", "علمی", "شجاع"])
+        father_id = m[1]
+        mother_id = m[2]
+        c.execute('''INSERT INTO children (father_id, mother_id, name, gender, birth_date, talent, custody) VALUES (?, ?, ?, ?, ?, ?, 'father')''',
+                  (father_id, mother_id, f"فرزند {gender}", gender, datetime.now().isoformat(), talent))
+        text += f"\n\n🎉 <b>فرزند جدید متولد شد!</b>\nجنسیت: {gender}\nاستعداد: {talent}\n(حضانت فعلاً با پدر است)"
+
+    conn.commit()
+    conn.close()
+
+    bot.answer_callback_query(call.id, "رابطه ثبت شد")
+    bot.send_message(call.message.chat.id, text)
+
+    if random.random() < 0.3:
+        events = ["همسرت امروز خیلی مهربان بود.", "یک بحث کوچک پیش آمد...", "شبی به یادماندنی داشتید."]
+        bot.send_message(call.message.chat.id, f"🎲 {random.choice(events)}")
+
+
+@bot.callback_query_handler(func=lambda c: c.data == "divorce_menu")
+def divorce_menu(call):
+    kb = types.InlineKeyboardMarkup()
+    kb.add(
+        types.InlineKeyboardButton("بله، طلاق می‌خواهم", callback_data="confirm_divorce"),
+        types.InlineKeyboardButton("انصراف", callback_data="menu_marriage")
+    )
+    bot.send_message(call.message.chat.id, "⚠️ آیا مطمئن هستید؟\nبعد از طلاق، ۱ روز نمی‌توانید دوباره ازدواج کنید.", reply_markup=kb)
+
+
+@bot.callback_query_handler(func=lambda c: c.data == "confirm_divorce")
+def confirm_divorce(call):
+    user_id = call.from_user.id
+    m = get_marriage(user_id)
+    if not m: return
+
+    spouse_id = get_spouse_id(user_id)
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("UPDATE marriages SET status='divorced' WHERE id=?", (m[0],))
+    c.execute("UPDATE players SET divorce_date=? WHERE user_id=?", (datetime.now().isoformat(), user_id))
+    if spouse_id:
+        c.execute("UPDATE players SET divorce_date=? WHERE user_id=?", (datetime.now().isoformat(), spouse_id))
+    conn.commit()
+    conn.close()
+
+    bot.edit_message_text("💔 طلاق ثبت شد. زمان عده: ۱ روز", call.message.chat.id, call.message.message_id)
+
+
+@bot.callback_query_handler(func=lambda c: c.data == "joint_command")
+def joint_command(call):
+    user_id = call.from_user.id
+    spouse_id = get_spouse_id(user_id)
+    if not spouse_id:
+        return bot.answer_callback_query(call.id, "همسر نداری!", show_alert=True)
+
+    kb = types.InlineKeyboardMarkup()
+    kb.add(types.InlineKeyboardButton("✅ تأیید حمله مشترک", callback_data=f"joint_accept_{user_id}"))
+    bot.send_message(call.message.chat.id, "درخواست فرمان مشترک ارسال شد. منتظر تأیید همسر بمانید.")
+    try:
+        bot.send_message(spouse_id, "⚔️ همسر شما درخواست <b>فرمان مشترک</b> کرده است.\nبا تأیید شما، نیروها ترکیب می‌شوند.", reply_markup=kb)
+    except: pass
+
+
+# ============================================================
+# بخش ۱۱: سایر کالبک‌ها، قوانین و دیسپچر
 # ============================================================
 @bot.callback_query_handler(func=lambda c: True)
 def other_callbacks(call):
     if call.data == "cancel":
-        try: 
-            bot.delete_message(call.message.chat.id, call.message.message_id)
-        except: 
-            pass
+        try: bot.delete_message(call.message.chat.id, call.message.message_id)
+        except: pass
+    elif call.data == "marriage_rules":
+        bot.answer_callback_query(call.id)
+        bot.send_message(call.message.chat.id, "<b>📜 قوانین ازدواج</b>\n\n• پیشنهاد ازدواج با ریپلای کردن و نوشتن کلمه «ازدواج»\n• بعد از طلاق فقط ۱ روز عده وجود دارد\n• اگر ۷ روز رابطه نداشته باشید، وضعیت بیوه می‌شوید\n• همسر دوم فقط با تحقیق «حرم‌سرای سلطنتی» و برای مردان")
     else:
         bot.answer_callback_query(call.id, "⏳ این بخش به زودی...")
 
@@ -652,6 +813,16 @@ def dispatcher(message):
     
     if key in COMMAND_ROUTES:
         COMMAND_ROUTES[key](message)
+
+
+# ============================================================
+# بخش ۱۲: اجرای نهایی
+# ============================================================
+if __name__ == "__main__":
+    init_db()
+    threading.Thread(target=run_flask, daemon=True).start()
+    print("🤖 Bot is running...")
+    bot.infinity_polling()
 
 
 # ============================================================
