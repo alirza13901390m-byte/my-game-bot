@@ -1,5 +1,5 @@
 # ============================================================
-# bot.py — شاهان پارس (نسخه نهایی، یکپارچه و بدون خطا)
+# bot.py — شاهان پارس (نسخه نهایی + سیستم ارتش پیشرفته)
 # ============================================================
 
 import os
@@ -54,6 +54,266 @@ BUILDINGS = {
     "iron_mine": {"name": "⚒️ معدن آهن", "max_level": 10, "base_production": {"iron": 10}, "upgrade_cost": {"gold": 75000}, "cost_multiplier": 1.75},
 }
 
+# ==================== سیستم ارتش ====================
+ARMY_UNITS = {
+    # ---------- پیاده (Infantry) ----------
+    "dilamiyan": {
+        "name": "دیلمیان", "category": "infantry", "role": "ترورچی",
+        "hp": 900, "dps": 150, "range": "تنگاتنگ", "speed": "سریع", "capacity": 8,
+        "special": "+۵۰٪ آسیب به اهداف تنها", "weakness": "کمانداران متمرکز",
+        "gold": 8500, "food": 420
+    },
+    "gards_javdan": {
+        "name": "گارد جاویدان", "category": "infantry", "role": "چندکاره",
+        "hp": 800, "dps": 90, "range": "تنگاتنگ/متوسط", "speed": "متوسط", "capacity": 8,
+        "special": "جابه‌جایی بین شمشیر و کمان در نبرد", "weakness": "هزینه بالا",
+        "gold": 12000, "food": 550
+    },
+    "separabara": {
+        "name": "سپارابارا", "category": "infantry", "role": "تانک/پشتیبان",
+        "hp": 1200, "dps": 40, "range": "تنگاتنگ", "speed": "کند", "capacity": 5,
+        "special": "کمانداران مجاور ۳۰٪ آسیب کمتر می‌گیرند", "weakness": "آسیب منطقه‌ای",
+        "gold": 9500, "food": 480
+    },
+    "kardas": {
+        "name": "کارداس‌ها", "category": "infantry", "role": "متعادل",
+        "hp": 500, "dps": 70, "range": "تنگاتنگ", "speed": "متوسط", "capacity": 4,
+        "special": "هیچ ضعف سختی ندارد", "weakness": "یگان‌های نخبه",
+        "gold": 4800, "food": 280
+    },
+    "mozdor_yonani": {
+        "name": "مزدور یونانی", "category": "infantry", "role": "تانک دفاعی",
+        "hp": 600, "dps": 45, "range": "تنگاتنگ", "speed": "کند", "capacity": 4,
+        "special": "در حالت سکون ۵۰٪ زره بیشتر (فالانکس)", "weakness": "دور زدن",
+        "gold": 5200, "food": 300
+    },
+    "neyzedaran": {
+        "name": "نیزه‌داران", "category": "infantry", "role": "ضدسواره",
+        "hp": 350, "dps": 40, "range": "کوتاه (۱.۵)", "speed": "کند", "capacity": 3,
+        "special": "۳ برابر آسیب به سواره‌نظام", "weakness": "کمانداران",
+        "gold": 3200, "food": 180
+    },
+    "takabara": {
+        "name": "تکابارا", "category": "infantry", "role": "چپاولگر",
+        "hp": 200, "dps": 60, "range": "تنگاتنگ", "speed": "سریع", "capacity": 2,
+        "special": "۲ برابر آسیب به ساختمان‌ها", "weakness": "دفاعیات",
+        "gold": 2100, "food": 120
+    },
+    "payegan": {
+        "name": "پایگان", "category": "infantry", "role": "انبوه+سپر",
+        "hp": 300, "dps": 35, "range": "تنگاتنگ", "speed": "متوسط", "capacity": 2,
+        "special": "۲۰٪ مقاومت در برابر تیر", "weakness": "آسیب منطقه‌ای",
+        "gold": 1800, "food": 100
+    },
+    "pedti": {
+        "name": "پدتی", "category": "infantry", "role": "انبوه",
+        "hp": 120, "dps": 20, "range": "تنگاتنگ", "speed": "متوسط", "capacity": 1,
+        "special": "ارزان و سریع آموزش", "weakness": "همه‌چیز",
+        "gold": 650, "food": 45
+    },
+    "dehghani": {
+        "name": "دهقانی", "category": "infantry", "role": "انبوه",
+        "hp": 60, "dps": 12, "range": "تنگاتنگ", "speed": "متوسط", "capacity": 1,
+        "special": "+۱۰٪ DPS به ازای هر ۱۰ دهقانی مجاور", "weakness": "آسیب منطقه‌ای",
+        "gold": 280, "food": 25
+    },
+
+    # ---------- سواره (Cavalry) ----------
+    "savare_javdan": {
+        "name": "سواره‌نظام جاویدان", "category": "cavalry", "role": "ابرسنگین",
+        "hp": 1800, "dps": 220, "range": "تنگاتنگ", "speed": "متوسط", "capacity": 15,
+        "special": "یک بار با ۵۰٪ جان احیا می‌شود", "weakness": "نیزه‌داران",
+        "gold": 28000, "food": 1200
+    },
+    "poshtiban_gard": {
+        "name": "پشتیگبان گارد سلطنتی", "category": "cavalry", "role": "گارد سلطنتی",
+        "hp": 1000, "dps": 180, "range": "تنگاتنگ", "speed": "سریع", "capacity": 10,
+        "special": "+۵۰٪ آسیب به قهرمانان دشمن", "weakness": "نیزه‌داران",
+        "gold": 18500, "food": 850
+    },
+    "asvaran": {
+        "name": "اسواران", "category": "cavalry", "role": "سواره سنگین",
+        "hp": 1100, "dps": 140, "range": "تنگاتنگ", "speed": "متوسط", "capacity": 8,
+        "special": "۲۵٪ مقاومت در برابر تیر", "weakness": "نیزه‌داران",
+        "gold": 14500, "food": 700
+    },
+    "katafrakt": {
+        "name": "کاتافراکت اشکانی", "category": "cavalry", "role": "ضربه‌زن",
+        "hp": 900, "dps": 110, "range": "تنگاتنگ", "speed": "کند", "capacity": 8,
+        "special": "حمله اول ۳ برابر آسیب (Charge)", "weakness": "نیزه‌داران",
+        "gold": 12500, "food": 620
+    },
+    "fil_jangi": {
+        "name": "فیل جنگی", "category": "cavalry", "role": "تانک متحرک",
+        "hp": 3500, "dps": 70, "range": "تنگاتنگ (AoE)", "speed": "خیلی کند", "capacity": 15,
+        "special": "آسیب منطقه‌ای + حمل ۲ کماندار", "weakness": "نیزه‌داران (۳ برابر)",
+        "gold": 45000, "food": 1800
+    },
+    "savare_khishavandan": {
+        "name": "سواره‌نظام خویشاوندان", "category": "cavalry", "role": "نخبه",
+        "hp": 650, "dps": 100, "range": "تنگاتنگ", "speed": "سریع", "capacity": 6,
+        "special": "مصون از ترس (روحیه ثابت)", "weakness": "نیزه‌داران",
+        "gold": 7800, "food": 420
+    },
+    "azadegan": {
+        "name": "آزادگان", "category": "cavalry", "role": "پشتیبان",
+        "hp": 500, "dps": 80, "range": "تنگاتنگ", "speed": "متوسط", "capacity": 4,
+        "special": "+۱۵٪ روحیه به یگان‌های مجاور", "weakness": "نیزه‌داران",
+        "gold": 5500, "food": 320
+    },
+    "savare_lakhmi": {
+        "name": "سواره‌نظام لخمی", "category": "cavalry", "role": "چپاولگر",
+        "hp": 350, "dps": 60, "range": "تنگاتنگ", "speed": "سریع", "capacity": 3,
+        "special": "+۳۰٪ سرعت در بیابان", "weakness": "نیزه‌داران",
+        "gold": 3800, "food": 210
+    },
+    "savare_saka": {
+        "name": "سواره‌نظام سکا", "category": "cavalry", "role": "کماندار سواره",
+        "hp": 280, "dps": 55, "range": "کوتاه (۳)", "speed": "سریع", "capacity": 3,
+        "special": "در حال حرکت شلیک می‌کند", "weakness": "نیزه‌داران",
+        "gold": 3200, "food": 180
+    },
+    "savare_sabok": {
+        "name": "سواره‌نظام سبک", "category": "cavalry", "role": "پیشاهنگ",
+        "hp": 180, "dps": 30, "range": "تنگاتنگ", "speed": "خیلی سریع", "capacity": 2,
+        "special": "تله‌ها را آشکار می‌کند + ۵۰٪ سرعت", "weakness": "نیزه‌داران",
+        "gold": 1900, "food": 110
+    },
+
+    # ---------- کماندار (Archer) ----------
+    "kamandar_saka": {
+        "name": "کمانداران سکا", "category": "archer", "role": "کماندار نخبه",
+        "hp": 400, "dps": 130, "range": "بلند (۸)", "speed": "سریع", "capacity": 6,
+        "special": "+۵۰٪ آسیب به اهداف پرنده/وحوش", "weakness": "سواره سنگین",
+        "gold": 9800, "food": 480
+    },
+    "kamandar_javdan": {
+        "name": "کمانداران جاویدان", "category": "archer", "role": "کماندار نخبه",
+        "hp": 250, "dps": 100, "range": "بلند (۸)", "speed": "متوسط", "capacity": 5,
+        "special": "+۲۰٪ DPS به ازای هر جاویدان مجاور", "weakness": "آسیب منطقه‌ای",
+        "gold": 8500, "food": 420
+    },
+    "kamandar_parti": {
+        "name": "کمانداران سواره پارتی", "category": "archer", "role": "جنگ و گریز",
+        "hp": 350, "dps": 90, "range": "بلند (۷)", "speed": "خیلی سریع", "capacity": 5,
+        "special": "در حال عقب‌نشینی شلیک می‌کند", "weakness": "نیزه‌داران",
+        "gold": 9200, "food": 450
+    },
+    "kamandar_sasani_savare": {
+        "name": "کمانداران سواره ساسانی", "category": "archer", "role": "کماندار متحرک",
+        "hp": 300, "dps": 70, "range": "بلند (۷)", "speed": "سریع", "capacity": 4,
+        "special": "حرکت + شلیک همزمان", "weakness": "نیزه‌داران",
+        "gold": 6800, "food": 350
+    },
+    "kamandar_separabara": {
+        "name": "کمانداران سپارابارا", "category": "archer", "role": "محافظت‌شده",
+        "hp": 150, "dps": 65, "range": "بلند (۷)", "speed": "کند", "capacity": 3,
+        "special": "۴۰٪ آسیب کمتر از تیر دشمن", "weakness": "سواره",
+        "gold": 4200, "food": 240
+    },
+    "kamandar_sasani_piyade": {
+        "name": "کمانداران پیاده ساسانی", "category": "archer", "role": "کماندار دفاعی",
+        "hp": 180, "dps": 60, "range": "بلند (۷)", "speed": "کند", "capacity": 3,
+        "special": "+۳۰٪ DPS در دفاع از قلعه", "weakness": "سواره",
+        "gold": 3800, "food": 220
+    },
+    "kamandar_parsi": {
+        "name": "کمانداران پارسی", "category": "archer", "role": "استاندارد",
+        "hp": 120, "dps": 55, "range": "بلند (۷)", "speed": "متوسط", "capacity": 2,
+        "special": "کمان ترکیبی: +۱ برد", "weakness": "سواره",
+        "gold": 2800, "food": 160
+    },
+    "kamandar_mad": {
+        "name": "کمانداران ماد", "category": "archer", "role": "استاندارد",
+        "hp": 90, "dps": 40, "range": "متوسط (۵)", "speed": "متوسط", "capacity": 2,
+        "special": "ارزان و کارآمد", "weakness": "سواره",
+        "gold": 1600, "food": 95
+    },
+    "kamandar_mozdor": {
+        "name": "کمانداران مزدور", "category": "archer", "role": "ارزان",
+        "hp": 70, "dps": 35, "range": "متوسط (۵)", "speed": "متوسط", "capacity": 1,
+        "special": "هزینه کم", "weakness": "روحیه پایین",
+        "gold": 950, "food": 60
+    },
+    "kamandar_elami": {
+        "name": "کمانداران ایلامی", "category": "archer", "role": "پایه",
+        "hp": 60, "dps": 25, "range": "متوسط (۵)", "speed": "متوسط", "capacity": 1,
+        "special": "ارزان‌ترین کماندار", "weakness": "همه‌چیز",
+        "gold": 480, "food": 35
+    },
+
+    # ---------- محاصره (Siege) ----------
+    "manjaniq": {
+        "name": "منجنیق", "category": "siege", "role": "محاصره سنگین",
+        "hp": 600, "dps": 280, "range": "خیلی بلند (۱۰)", "speed": "خیلی کند", "capacity": 12,
+        "special": "بالاترین برد و آسیب منطقه‌ای", "weakness": "سواره سریع",
+        "gold": 22000, "food": 900
+    },
+    "borj_mohasere": {
+        "name": "برج محاصره", "category": "siege", "role": "حمل سرباز",
+        "hp": 1500, "dps": 0, "range": "—", "speed": "خیلی کند", "capacity": 10,
+        "special": "۱۰ سرباز را از روی دیوار عبور می‌دهد", "weakness": "آتش مدافعان",
+        "gold": 18500, "food": 750
+    },
+    "dezhkub": {
+        "name": "دژکوب", "category": "siege", "role": "دیوارشکن",
+        "hp": 750, "dps": 180, "range": "تنگاتنگ", "speed": "کند", "capacity": 8,
+        "special": "۱۰ برابر آسیب به دیوار", "weakness": "سواره",
+        "gold": 14500, "food": 680
+    },
+    "kaman_gav": {
+        "name": "کمان گاو", "category": "siege", "role": "محاصره سنگین",
+        "hp": 500, "dps": 140, "range": "بلند (۸)", "speed": "کند", "capacity": 6,
+        "special": "بالاترین آسیب تک‌هدف", "weakness": "کندی",
+        "gold": 11000, "food": 520
+    },
+    "kaman_charkh": {
+        "name": "کمان چرخ", "category": "siege", "role": "ضدسرباز",
+        "hp": 280, "dps": 110, "range": "بلند (۷)", "speed": "متوسط", "capacity": 5,
+        "special": "به ۳ هدف همزمان آسیب می‌زند", "weakness": "ساختمان‌ها",
+        "gold": 7800, "food": 380
+    },
+    "arrade": {
+        "name": "عراده", "category": "siege", "role": "محاصره سبک",
+        "hp": 380, "dps": 85, "range": "بلند (۷)", "speed": "متوسط", "capacity": 4,
+        "special": "تعادل خوب سرعت و آسیب", "weakness": "آسیب کم",
+        "gold": 6200, "food": 310
+    },
+    "parir": {
+        "name": "پریر", "category": "siege", "role": "محاصره اولیه",
+        "hp": 350, "dps": 70, "range": "بلند (۷)", "speed": "کند", "capacity": 5,
+        "special": "ارزان", "weakness": "برد کم",
+        "gold": 4800, "food": 250
+    },
+    "koshkanjir": {
+        "name": "کوشکنجیر", "category": "siege", "role": "محاصره تخصصی",
+        "hp": 220, "dps": 45, "range": "متوسط (۵)", "speed": "سریع", "capacity": 3,
+        "special": "ضدساختمان ارزان", "weakness": "آسیب کم",
+        "gold": 2900, "food": 160
+    },
+    "sang_andaz": {
+        "name": "سنگ‌انداز", "category": "siege", "role": "محاصره پایه",
+        "hp": 180, "dps": 35, "range": "متوسط (۵)", "speed": "سریع", "capacity": 3,
+        "special": "ارزان‌ترین محاصره", "weakness": "ضعیف",
+        "gold": 1600, "food": 95
+    },
+    "fil_sokoy_partab": {
+        "name": "فیل جنگی (سکوی پرتاب)", "category": "siege", "role": "برج متحرک",
+        "hp": 3500, "dps": 70, "range": "تنگاتنگ", "speed": "خیلی کند", "capacity": 15,
+        "special": "حمل ۲ کماندار + تانک", "weakness": "نیزه‌داران",
+        "gold": 48000, "food": 1900
+    },
+}
+
+ARMY_CATEGORIES = {
+    "infantry": {"name": "پیاده", "emoji": "⚔️"},
+    "cavalry":  {"name": "سواره", "emoji": "🐎"},
+    "archer":   {"name": "کماندار", "emoji": "🏹"},
+    "siege":    {"name": "محاصره", "emoji": "🏰"},
+}
+
+TRAIN_TIME_MINUTES = 10
+
 # ============================================================
 # بخش ۳: دیتابیس
 # ============================================================
@@ -92,6 +352,21 @@ def init_db():
         level INTEGER DEFAULT 1, last_collect TEXT, UNIQUE(user_id, building_id)
     )''')
 
+    c.execute('''CREATE TABLE IF NOT EXISTS user_army (
+        user_id INTEGER,
+        unit_id TEXT,
+        count INTEGER DEFAULT 0,
+        PRIMARY KEY (user_id, unit_id)
+    )''')
+
+    c.execute('''CREATE TABLE IF NOT EXISTS army_training (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        unit_id TEXT,
+        amount INTEGER DEFAULT 1,
+        finish_time TEXT
+    )''')
+
     add_column_if_not_exists(c, "players", "iron", "INTEGER DEFAULT 0")
     add_column_if_not_exists(c, "players", "horse", "INTEGER DEFAULT 0")
     add_column_if_not_exists(c, "players", "science", "INTEGER DEFAULT 0")
@@ -124,10 +399,10 @@ def get_player(user_id):
     if not row:
         conn.close()
         return None
-    
+
     player = dict(row)
     last_income = player.get("last_hourly_income")
-    
+
     if last_income:
         try:
             last = datetime.fromisoformat(last_income)
@@ -138,7 +413,7 @@ def get_player(user_id):
                     total = amount * hours_passed
                     c.execute(f"UPDATE players SET {res} = {res} + ? WHERE user_id=?", (total, user_id))
                     player[res] = player.get(res, 0) + total
-                
+
                 new_time = last + timedelta(hours=hours_passed)
                 c.execute("UPDATE players SET last_hourly_income=? WHERE user_id=?", (new_time.isoformat(), user_id))
                 player["last_hourly_income"] = new_time.isoformat()
@@ -274,6 +549,78 @@ def collect_building(user_id, building_id):
     conn.close()
     return prod, None
 
+# ==================== توابع سیستم ارتش ====================
+def get_user_army(user_id):
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    c.execute("SELECT unit_id, count FROM user_army WHERE user_id=? AND count > 0", (user_id,))
+    rows = c.fetchall()
+    conn.close()
+    return {r["unit_id"]: r["count"] for r in rows}
+
+def get_training_queue(user_id):
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    c = conn.cursor()
+    c.execute("SELECT id, unit_id, amount, finish_time FROM army_training WHERE user_id=?", (user_id,))
+    rows = c.fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+def complete_finished_trainings(user_id):
+    """یگان‌هایی که زمان آموزششان تمام شده را به ارتش اضافه می‌کند"""
+    now = datetime.now()
+    queue = get_training_queue(user_id)
+    completed = []
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+
+    for item in queue:
+        try:
+            finish = datetime.fromisoformat(item["finish_time"])
+            if now >= finish:
+                c.execute('''INSERT INTO user_army (user_id, unit_id, count) VALUES (?, ?, ?)
+                             ON CONFLICT(user_id, unit_id) DO UPDATE SET count = count + ?''',
+                          (user_id, item["unit_id"], item["amount"], item["amount"]))
+                c.execute("DELETE FROM army_training WHERE id=?", (item["id"],))
+                completed.append(item)
+        except:
+            pass
+
+    conn.commit()
+    conn.close()
+    return completed
+
+def start_training(user_id, unit_id, amount=1):
+    unit = ARMY_UNITS.get(unit_id)
+    if not unit:
+        return False, "یگان نامعتبر"
+
+    player = get_player(user_id)
+    if not player:
+        return False, "بازیکن یافت نشد"
+
+    total_gold = unit["gold"] * amount
+    total_food = unit["food"] * amount
+
+    if player["gold"] < total_gold:
+        return False, f"❌ طلای کافی ندارید! نیاز: {total_gold:,}"
+    if player["food"] < total_food:
+        return False, f"❌ غذای کافی ندارید! نیاز: {total_food:,}"
+
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("UPDATE players SET gold = gold - ?, food = food - ? WHERE user_id=?",
+              (total_gold, total_food, user_id))
+
+    finish_time = (datetime.now() + timedelta(minutes=TRAIN_TIME_MINUTES)).isoformat()
+    c.execute("INSERT INTO army_training (user_id, unit_id, amount, finish_time) VALUES (?, ?, ?, ?)",
+              (user_id, unit_id, amount, finish_time))
+    conn.commit()
+    conn.close()
+    return True, f"✅ آموزش {amount}× {unit['name']} شروع شد!\n⏱ زمان باقی‌مانده: {TRAIN_TIME_MINUTES} دقیقه"
+
 # ============================================================
 # بخش ۵: کیبوردها
 # ============================================================
@@ -282,6 +629,7 @@ def main_inline_menu():
     kb.add(
         types.InlineKeyboardButton("🏰 قلعه من", callback_data="menu_castle"),
         types.InlineKeyboardButton("💰 منابع", callback_data="menu_economy"),
+        types.InlineKeyboardButton("⚔️ ارتش", callback_data="menu_army"),
         types.InlineKeyboardButton("💍 ازدواج", callback_data="menu_marriage"),
         types.InlineKeyboardButton("📊 وضعیت من", callback_data="menu_status"),
     )
@@ -313,7 +661,7 @@ def show_build_menu(chat_id, user_id, edit_message_id=None):
     buildings = get_user_buildings(user_id)
     text = f"<b>🏗️ ساخت‌وساز</b>\n\n🪙 موجودی طلا: {player['gold']:,}\n\n"
     kb = types.InlineKeyboardMarkup(row_width=1)
-    
+
     if buildings:
         text += "<b>ساختمون‌های شما (آماده برداشت):</b>\n"
         for b in buildings:
@@ -324,7 +672,7 @@ def show_build_menu(chat_id, user_id, edit_message_id=None):
                 text += f"• {bldg['name']} — سطح {b['level']} (📦 {acc_str})\n"
                 kb.add(types.InlineKeyboardButton(f"⚙️ مدیریت {bldg['name']}", callback_data=f"bldg_manage_{b['building_id']}"))
         text += "\n"
-    
+
     kb.add(types.InlineKeyboardButton("🔙 بازگشت به منابع", callback_data="menu_economy"))
     if edit_message_id:
         try: bot.edit_message_text(text, chat_id, edit_message_id, reply_markup=kb)
@@ -349,13 +697,12 @@ def show_building_details(chat_id, message_id, user_id, building_id):
     kb.add(types.InlineKeyboardButton("🔙 بازگشت به ساخت‌وساز", callback_data="menu_build"))
     bot.edit_message_text(text, chat_id, message_id, reply_markup=kb)
 
-# --- منوی مخفی ارتقا ---
 def show_upgrade_menu(chat_id, user_id):
     player = get_player(user_id)
     buildings = get_user_buildings(user_id)
     text = f"<b>⬆️ ارتقای ساختمون‌ها</b>\n\n🪙 موجودی طلا: {player['gold']:,}\n\nبرای ارتقا روی هر دکمه کلیک کن:"
     kb = types.InlineKeyboardMarkup(row_width=1)
-    
+
     for b in buildings:
         bldg = BUILDINGS.get(b["building_id"])
         if bldg and b["level"] < bldg["max_level"]:
@@ -363,7 +710,7 @@ def show_upgrade_menu(chat_id, user_id):
             kb.add(types.InlineKeyboardButton(f"{bldg['name']} (لول {b['level']} ➡️ {b['level']+1}) - {cost:,} طلا", callback_data=f"bldg_upgrade_{b['building_id']}"))
         elif bldg:
             kb.add(types.InlineKeyboardButton(f"{bldg['name']} (حداکثر سطح)", callback_data="noop"))
-            
+
     kb.add(types.InlineKeyboardButton("🔙 بازگشت به منو", callback_data="menu_back"))
     bot.send_message(chat_id, text, reply_markup=kb)
 
@@ -374,11 +721,11 @@ def show_marriage(chat_id, user_id):
     unpaid = get_unpaid_dowry(user_id)
     text = "<b>💍 سیستم ازدواج سلطنتی</b>\n\n"
     kb = types.InlineKeyboardMarkup(row_width=2)
-    
+
     if unpaid > 0:
         text += f"⚠️ شما {unpaid:,} طلا مهریه پرداخت نشده دارید!\n\n"
         kb.add(types.InlineKeyboardButton("💸 پرداخت مهریه", callback_data="dowry_pay_menu"))
-    
+
     if m and m[3] == "married":
         spouse = get_player(get_spouse_id(user_id))
         text += f"وضعیت: <b>متأهل</b>\nهمسر: <b>{spouse['name']}</b>\nمیزان علاقه: {m[8]}/100\nمهریه: {m[6]:,} طلا"
@@ -391,12 +738,91 @@ def show_marriage(chat_id, user_id):
     else:
         text += "وضعیت: <b>مجرد</b>\n\nبرای پیشنهاد، روی پیام طرف <b>ریپلای</b> کن و بنویس <code>ازدواج</code>"
         kb.add(types.InlineKeyboardButton("📜 قوانین", callback_data="marriage_rules"))
-        
+
     kb.add(types.InlineKeyboardButton("🔙 بازگشت به منو", callback_data="menu_back"))
     bot.send_message(chat_id, text, reply_markup=kb)
 
+# ---------- منوهای ارتش ----------
+def show_army_menu(chat_id, user_id, msg_id=None):
+    completed = complete_finished_trainings(user_id)
+    player = get_player(user_id)
+    army = get_user_army(user_id)
+    queue = get_training_queue(user_id)
+
+    text = f"<b>⚔️ ارتش شاهان پارس</b>\n\n"
+    text += f"🪙 طلا: {player['gold']:,}   🍖 غذا: {player['food']:,}\n\n"
+
+    if completed:
+        text += "✅ <b>یگان‌های تازه‌آموزش‌دیده:</b>\n"
+        for item in completed:
+            u = ARMY_UNITS[item["unit_id"]]
+            text += f"• {item['amount']}× {u['name']}\n"
+        text += "\n"
+
+    if army:
+        text += "<b>📜 یگان‌های فعلی شما:</b>\n"
+        for uid, cnt in army.items():
+            u = ARMY_UNITS.get(uid)
+            if u:
+                text += f"• {u['name']}: <b>{cnt}</b>\n"
+        text += "\n"
+    else:
+        text += "📜 هنوز هیچ یگانی ندارید.\n\n"
+
+    if queue:
+        text += "<b>⏳ در حال آموزش:</b>\n"
+        now = datetime.now()
+        for item in queue:
+            u = ARMY_UNITS[item["unit_id"]]
+            try:
+                finish = datetime.fromisoformat(item["finish_time"])
+                remaining = max(0, int((finish - now).total_seconds() // 60))
+                text += f"• {item['amount']}× {u['name']} — {remaining} دقیقه\n"
+            except:
+                text += f"• {item['amount']}× {u['name']}\n"
+        text += "\n"
+
+    text += "یک دسته را انتخاب کنید:"
+
+    kb = types.InlineKeyboardMarkup(row_width=2)
+    for cat_id, cat in ARMY_CATEGORIES.items():
+        kb.add(types.InlineKeyboardButton(f"{cat['emoji']} {cat['name']}", callback_data=f"army_cat_{cat_id}"))
+    kb.add(types.InlineKeyboardButton("🔙 بازگشت به منو", callback_data="menu_back"))
+
+    if msg_id:
+        try:
+            bot.edit_message_text(text, chat_id, msg_id, reply_markup=kb)
+        except:
+            bot.send_message(chat_id, text, reply_markup=kb)
+    else:
+        bot.send_message(chat_id, text, reply_markup=kb)
+
+def show_army_category(chat_id, user_id, category, msg_id=None):
+    cat = ARMY_CATEGORIES.get(category)
+    if not cat:
+        return
+
+    text = f"<b>{cat['emoji']} یگان‌های {cat['name']}</b>\n\nروی هر یگان کلیک کنید تا آموزش شروع شود (۱۰ دقیقه):\n\n"
+
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    for uid, unit in ARMY_UNITS.items():
+        if unit["category"] == category:
+            btn_text = f"{unit['name']} | 🪙{unit['gold']:,} 🍖{unit['food']}"
+            kb.add(types.InlineKeyboardButton(btn_text, callback_data=f"army_train_{uid}"))
+
+    kb.add(types.InlineKeyboardButton("🔙 بازگشت به ارتش", callback_data="menu_army"))
+
+    if msg_id:
+        try:
+            bot.edit_message_text(text, chat_id, msg_id, reply_markup=kb)
+        except:
+            bot.send_message(chat_id, text, reply_markup=kb)
+    else:
+        bot.send_message(chat_id, text, reply_markup=kb)
+
+```python
 # ============================================================
-# بخش ۷: هندلر Start و ثبت‌نام (با ساخت خودکار ساختمون‌های لول ۱)
+# بخش ۷: هندلر Start و ثبت‌نام
 # ============================================================
 @bot.message_handler(commands=['start', 'menu'])
 def start_handler(message):
@@ -431,8 +857,7 @@ def choose_realm(call):
         "last_hourly_income": datetime.now().isoformat()
     }
     save_player(player)
-    
-    # ساختن همه ساختمون‌ها در لول ۱ برای بازیکن جدید
+
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     for b_id in BUILDINGS.keys():
@@ -450,8 +875,12 @@ def choose_realm(call):
 @bot.callback_query_handler(func=lambda c: c.data.startswith("menu_"))
 def cb_main_menu(call):
     action = call.data.replace("menu_", "")
-    if action == "economy": show_economy(call.message.chat.id, call.from_user.id, call.message.message_id)
-    elif action == "build": show_build_menu(call.message.chat.id, call.from_user.id, call.message.message_id)
+    if action == "economy":
+        show_economy(call.message.chat.id, call.from_user.id, call.message.message_id)
+    elif action == "build":
+        show_build_menu(call.message.chat.id, call.from_user.id, call.message.message_id)
+    elif action == "army":
+        show_army_menu(call.message.chat.id, call.from_user.id, call.message.message_id)
     elif action == "marriage":
         try: bot.delete_message(call.message.chat.id, call.message.message_id)
         except: pass
@@ -487,6 +916,25 @@ def cb_collect(call):
 @bot.callback_query_handler(func=lambda c: c.data == "noop")
 def cb_noop(call): bot.answer_callback_query(call.id)
 
+# ---------- کالبک‌های ارتش ----------
+@bot.callback_query_handler(func=lambda c: c.data == "menu_army")
+def cb_army_menu(call):
+    show_army_menu(call.message.chat.id, call.from_user.id, call.message.message_id)
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("army_cat_"))
+def cb_army_category(call):
+    category = call.data.replace("army_cat_", "")
+    show_army_category(call.message.chat.id, call.from_user.id, category, call.message.message_id)
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("army_train_"))
+def cb_army_train(call):
+    unit_id = call.data.replace("army_train_", "")
+    success, msg = start_training(call.from_user.id, unit_id, amount=1)
+    bot.answer_callback_query(call.id, msg, show_alert=True)
+    if success:
+        unit = ARMY_UNITS.get(unit_id)
+        if 
+```python
 # ============================================================
 # بخش ۹: کالبک‌های ازدواج
 # ============================================================
@@ -498,7 +946,7 @@ def propose_by_reply(message):
     if get_pending_proposal(user_id): return bot.reply_to(message, "❌ شما یک پیشنهاد در انتظار پاسخ دارید.")
     if get_pending_proposal(target_id): return bot.reply_to(message, "❌ طرف مقابل یک پیشنهاد در انتظار پاسخ دارد.")
     if get_marriage(user_id) or get_marriage(target_id): return bot.reply_to(message, "❌ یکی از طرفین متأهل است.")
-    
+
     unpaid = get_unpaid_dowry(user_id)
     if unpaid > 0: return bot.reply_to(message, f"❌ شما {unpaid:,} طلا مهریه پرداخت نشده دارید! ابتدا آن را پرداخت کنید.")
 
@@ -531,11 +979,11 @@ def cb_propose(call):
     c = conn.cursor()
     c.execute("SELECT husband_id, wife_id, status, dowry_gold FROM marriages WHERE id=?", (m_id,))
     row = c.fetchone()
-    
+
     if not row or row[2] != 'pending': 
         conn.close()
         return bot.answer_callback_query(call.id, "این پیشنهاد منقضی شده است.", show_alert=True)
-        
+
     husband_id, wife_id, _, dowry = row
     user_id = call.from_user.id
 
@@ -570,7 +1018,7 @@ def process_negotiation(message, m_id, husband_id, wife_id):
     conn.execute("UPDATE marriages SET dowry_gold=? WHERE id=?", (new_dowry, m_id))
     conn.commit()
     conn.close()
-    
+
     kb = types.InlineKeyboardMarkup(row_width=2)
     kb.add(types.InlineKeyboardButton("✅ قبول", callback_data=f"propose_accept_{m_id}"), types.InlineKeyboardButton("❌ رد", callback_data=f"propose_reject_{m_id}"))
     bot.send_message(wife_id, "پیشنهاد جدید برای طرف مقابل ارسال شد.")
@@ -660,7 +1108,7 @@ def confirm_divorce(call):
     m = get_marriage(user_id)
     if not m: return
     husband_id, wife_id, dowry = m[1], m[2], m[6] or 0
-    
+
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("UPDATE marriages SET status='divorced' WHERE id=?", (m[0],))
@@ -672,7 +1120,7 @@ def confirm_divorce(call):
     try: bot.send_message(wife_id, f"💔 همسر شما طلاق داد.\nاو باید {dowry:,} طلا مهریه بدهد.")
     except: pass
 
-# ---------- سیستم پرداخت مهریه (+ و -) ----------
+# ---------- سیستم پرداخت مهریه ----------
 def get_dowry_keyboard(amount, total_unpaid):
     kb = types.InlineKeyboardMarkup(row_width=3)
     btn_minus = types.InlineKeyboardButton("➖ 10k", callback_data=f"dowry_adjust_{amount}_minus")
@@ -697,10 +1145,10 @@ def adjust_dowry(call):
     current_amount = int(parts[2])
     action = parts[3]
     total_unpaid = get_unpaid_dowry(call.from_user.id)
-    
+
     new_amount = current_amount + 10000 if action == "plus" else current_amount - 10000
     new_amount = max(0, min(new_amount, total_unpaid))
-    
+
     text = f"💸 <b>پرداخت مهریه</b>\n\nکل بدهی شما: <b>{total_unpaid:,} طلا</b>\nمبلغ انتخابی برای پرداخت: <b>{new_amount:,} طلا</b>\n\nبا دکمه‌های + و - مبلغ رو تنظیم کن."
     bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=get_dowry_keyboard(new_amount, total_unpaid))
 
@@ -741,7 +1189,8 @@ def confirm_dowry_payment(call):
     bot.answer_callback_query(call.id, f"✅ مبلغ {amount_to_pay:,} طلا پرداخت شد!")
     bot.delete_message(call.message.chat.id, call.message.message_id)
     show_marriage(call.message.chat.id, user_id)
-
+```
+```python
 # ============================================================
 # بخش ۱۰: سایر کالبک‌ها و دیسپچر مرکزی
 # ============================================================
@@ -763,25 +1212,27 @@ COMMAND_ROUTES = {
     "start": start_handler, 
     "menu": start_handler,
     "economy": lambda m: show_economy(m.chat.id, m.from_user.id),
-    "castle": lambda m: show_economy(m.chat.id, m.from_user.id), # موقتا مثل اقتصاد
-    "status": lambda m: show_economy(m.chat.id, m.from_user.id), # موقتا مثل اقتصاد
+    "castle": lambda m: show_economy(m.chat.id, m.from_user.id),
+    "status": lambda m: show_economy(m.chat.id, m.from_user.id),
     "build": lambda m: show_build_menu(m.chat.id, m.from_user.id),
     "upgrade": lambda m: show_upgrade_menu(m.chat.id, m.from_user.id),
-    "marriage": lambda m: show_marriage(m.chat.id, m.from_user.id)
+    "marriage": lambda m: show_marriage(m.chat.id, m.from_user.id),
+    "army": lambda m: show_army_menu(m.chat.id, m.from_user.id),
 }
 
 PERSIAN_ALIASES = {
     "استارت": "start", "شروع": "start", "منو": "menu", "منابع": "economy", 
     "اقتصاد": "economy", "قلعه": "castle", "قلعه من": "castle", "ازدواج": "marriage", 
     "وضعیت": "status", "وضعیت من": "status", "ساخت": "build", "ساخت و ساز": "build",
-    "ارتقا": "upgrade", "ارتقا ساخت و ساز": "upgrade", "ارتقای ساخت و ساز": "upgrade"
+    "ارتقا": "upgrade", "ارتقا ساخت و ساز": "upgrade", "ارتقای ساخت و ساز": "upgrade",
+    "ارتش": "army", "سپاه": "army", "نظامی": "army",
 }
 
 @bot.message_handler(func=lambda m: m.text and not m.reply_to_message)
 def dispatcher(message):
     text = message.text.strip()
     key = text[1:].split("@")[0].split(" ")[0].lower() if text.startswith("/") else PERSIAN_ALIASES.get(text)
-    
+
     if key in COMMAND_ROUTES:
         COMMAND_ROUTES[key](message)
 
@@ -794,3 +1245,4 @@ if __name__ == "__main__":
     threading.Thread(target=run_flask, daemon=True).start()
     print("🤖 Bot is running...")
     bot.infinity_polling()
+```
