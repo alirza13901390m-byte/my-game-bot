@@ -1287,9 +1287,8 @@ def cb_bldg_back(call):
         pass
     send_build_menu(call.message.chat.id, call.from_user.id)
 
-# ============================================================
-# کالبک‌های منوی شیشه‌ای اصلی
-# ============================================================
+
+# ---------- کالبک‌های منوی شیشه‌ای ----------
 @bot.callback_query_handler(func=lambda c: c.data.startswith("menu_"))
 def cb_main_menu(call):
     action = call.data.replace("menu_", "")
@@ -1335,12 +1334,17 @@ def cb_main_menu(call):
         bot.edit_message_text(text, chat_id, msg_id, reply_markup=kb)
 
     elif action == "marriage":
-        # بستن پیام و اجرای تابع ازدواج
-        bot.delete_message(chat_id, msg_id)
+        # ساخت یک پیام فیک برای فراخوانی تابع اصلی ازدواج
+        class FakeChat:
+            def __init__(self, cid): self.id = cid
+        class FakeUser:
+            def __init__(self, uid): self.id = uid
         class FakeMessage:
-            def __init__(self, chat_id, user_id):
-                self.chat = type('obj', (object,), {'id': chat_id})
-                self.from_user = type('obj', (object,), {'id': user_id})
+            def __init__(self, cid, uid):
+                self.chat = FakeChat(cid)
+                self.from_user = FakeUser(uid)
+        
+        bot.delete_message(chat_id, msg_id)
         marriage_menu(FakeMessage(chat_id, user_id))
 
     elif action == "back":
@@ -1351,9 +1355,7 @@ def cb_main_menu(call):
         bot.answer_callback_query(call.id, "⏳ این بخش به زودی فعال می‌شود.")
 
 
-# ============================================================
-# سایر Callbackهای ساده (باید همیشه آخر باشد)
-# ============================================================
+# ---------- سایر Callbackهای ساده (باید همیشه آخر باشد) ----------
 @bot.callback_query_handler(func=lambda c: True)
 def other_callbacks(call):
     data = call.data
@@ -1382,116 +1384,6 @@ def other_callbacks(call):
 
     else:
         bot.answer_callback_query(call.id, "⏳ این بخش به زودی فعال می‌شود")
-# ---------- ساختمون ----------
-@bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_buy_"))
-def cb_buy_building(call):
-    building_id = call.data.replace("bldg_buy_", "")
-    success, msg = buy_building(call.from_user.id, building_id)
-    bot.answer_callback_query(call.id, msg, show_alert=not success)
-    if success:
-        send_build_menu(call.message.chat.id, call.from_user.id, call.message.message_id)
-
-
-@bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_manage_"))
-def cb_manage_building(call):
-    building_id = call.data.replace("bldg_manage_", "")
-    show_building_details(call.message.chat.id, call.message.message_id,
-                          call.from_user.id, building_id)
-
-
-@bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_upgrade_"))
-def cb_upgrade_building(call):
-    building_id = call.data.replace("bldg_upgrade_", "")
-    success, msg = upgrade_building(call.from_user.id, building_id)
-    bot.answer_callback_query(call.id, msg, show_alert=not success)
-    if success:
-        show_building_details(call.message.chat.id, call.message.message_id,
-                              call.from_user.id, building_id)
-
-
-@bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_collect_"))
-def cb_collect_building(call):
-    building_id = call.data.replace("bldg_collect_", "")
-    production, error = collect_building(call.from_user.id, building_id)
-    if error:
-        return bot.answer_callback_query(call.id, error, show_alert=True)
-
-    icons = {"food": "🍖", "wood": "🪵", "stone": "🪨",
-             "iron": "⛏️", "horse": "🐎", "science": "📚", "gold": "🪙"}
-    parts = [f"{icons.get(r, r)} +{amt:,} {r}" for r, amt in production.items()]
-
-    bot.answer_callback_query(call.id, "✅ برداشت شد")
-    bot.send_message(call.message.chat.id,
-                     "💰 <b>برداشت موفق!</b>\n\n" + "\n".join(parts))
-
-
-@bot.callback_query_handler(func=lambda c: c.data == "bldg_back")
-def cb_bldg_back(call):
-    try:
-        bot.delete_message(call.message.chat.id, call.message.message_id)
-    except Exception:
-        pass
-    send_build_menu(call.message.chat.id, call.from_user.id)
-
-
-# ---------- Callbackهای ساده (باید LAST باشد) ----------
-@bot.callback_query_handler(func=lambda c: True)
-def other_callbacks(call):
-    data = call.data
-
-    if data == "marriage_rules":
-        bot.answer_callback_query(call.id)
-        bot.send_message(call.message.chat.id,
-            "<b>📜 قوانین ازدواج</b>\n\n"
-            "• پیشنهاد ازدواج با ریپلای کردن و نوشتن کلمه «ازدواج»\n"
-            "• بعد از طلاق فقط ۱ روز عده وجود دارد\n"
-            "• اگر ۷ روز رابطه نداشته باشید، وضعیت بیوه می‌شوید\n"
-            "• رابطه می‌تواند با پیشگیری یا بدون پیشگیری باشد\n"
-            "• همسر دوم فقط با تحقیق «حرم‌سرای سلطنتی» و فقط برای مردان")
-
-    elif data == "my_proposals":
-        user_id = call.from_user.id
-        conn = sqlite3.connect(DB_PATH)
-        c = conn.cursor()
-        c.execute('''SELECT id, husband_id, wife_id, proposal_date 
-                     FROM marriages 
-                     WHERE (husband_id=? OR wife_id=?) AND status='pending'
-                     ORDER BY id DESC''', (user_id, user_id))
-        rows = c.fetchall()
-        conn.close()
-
-        if not rows:
-            bot.answer_callback_query(call.id, "هیچ پیشنهاد فعالی ندارید", show_alert=True)
-            return
-
-        bot.answer_callback_query(call.id)
-        text = "<b>📥 پیشنهادات ازدواج دریافتی</b>\n\n"
-        kb = types.InlineKeyboardMarkup(row_width=1)
-
-        for mid, hid, wid, pdate in rows:
-            other_id = wid if hid == user_id else hid
-            other = get_player(other_id)
-            name = other["name"] if other else "ناشناس"
-            text += f"• از طرف <b>{name}</b>\n"
-            kb.add(types.InlineKeyboardButton(
-                f"✅ قبول {name}", callback_data=f"propose_accept_{mid}"))
-            kb.add(types.InlineKeyboardButton(
-                f"❌ رد {name}", callback_data=f"propose_reject_{mid}"))
-
-        bot.send_message(call.message.chat.id, text, reply_markup=kb)
-
-    elif data == "my_children":
-        bot.answer_callback_query(call.id, "لیست فرزندان به زودی اضافه می‌شود.", show_alert=True)
-
-    elif data == "cancel":
-        bot.answer_callback_query(call.id, "لغو شد.")
-        try:
-            bot.delete_message(call.message.chat.id, call.message.message_id)
-        except Exception:
-            pass
-
-    else:
-        bot.answer_callback_query(call.id, "این بخش به زودی فعال می‌شود ⏳")
 
 
 # ============================================================
