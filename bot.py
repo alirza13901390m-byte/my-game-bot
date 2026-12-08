@@ -1189,8 +1189,7 @@ def confirm_dowry_payment(call):
     bot.answer_callback_query(call.id, f"✅ مبلغ {amount_to_pay:,} طلا پرداخت شد!")
     bot.delete_message(call.message.chat.id, call.message.message_id)
     show_marriage(call.message.chat.id, user_id)
-```
-```python
+
 # ============================================================
 # بخش ۱۰: سایر کالبک‌ها و دیسپچر مرکزی
 # ============================================================
