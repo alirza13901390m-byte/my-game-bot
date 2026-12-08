@@ -933,8 +933,8 @@ def cb_army_train(call):
     bot.answer_callback_query(call.id, msg, show_alert=True)
     if success:
         unit = ARMY_UNITS.get(unit_id)
-        if 
-```python
+        if unit:
+            show_army_category(call.message.chat.id, call.from_user.id, unit["category"], call.message.message_id)
 # ============================================================
 # بخش ۹: کالبک‌های ازدواج
 # ============================================================
