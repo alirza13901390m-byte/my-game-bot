@@ -632,6 +632,7 @@ def main_inline_menu():
         types.InlineKeyboardButton("⚔️ ارتش", callback_data="menu_army"),
         types.InlineKeyboardButton("💍 ازدواج", callback_data="menu_marriage"),
         types.InlineKeyboardButton("📊 وضعیت من", callback_data="menu_status"),
+        types.InlineKeyboardButton("👸 بانو سالار", callback_data="menu_banoo_salar"), # 👈 این خط جدید
     )
     return kb
 
@@ -885,6 +886,10 @@ def cb_main_menu(call):
         try: bot.delete_message(call.message.chat.id, call.message.message_id)
         except: pass
         show_marriage(call.message.chat.id, call.from_user.id)
+    elif action == "banoo_salar": # 👈 بخش جدید
+        text = "👸 <b>بانو سالار</b>\n\nعلی سگ همه دخترا هست 🐶"
+        kb = types.InlineKeyboardMarkup().add(types.InlineKeyboardButton("🔙 بازگشت به منو", callback_data="menu_back"))
+        bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=kb)
     elif action == "back":
         bot.edit_message_text("🏰 <b>منوی اصلی شاهان پارس</b>\n\nیک گزینه را انتخاب کنید:", call.message.chat.id, call.message.message_id, reply_markup=main_inline_menu())
 
@@ -914,7 +919,8 @@ def cb_collect(call):
         except: pass
 
 @bot.callback_query_handler(func=lambda c: c.data == "noop")
-def cb_noop(call): bot.answer_callback_query(call.id)
+def cb_noop(call): 
+    bot.answer_callback_query(call.id) # 👈 پرانتز جا افتاده اینجا درست شد
 
 # ---------- کالبک‌های ارتش ----------
 @bot.callback_query_handler(func=lambda c: c.data == "menu_army")
