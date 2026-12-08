@@ -1244,4 +1244,3 @@ if __name__ == "__main__":
     threading.Thread(target=run_flask, daemon=True).start()
     print("🤖 Bot is running...")
     bot.infinity_polling()
-```
