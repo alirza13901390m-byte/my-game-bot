@@ -820,7 +820,7 @@ def show_army_category(chat_id, user_id, category, msg_id=None):
     else:
         bot.send_message(chat_id, text, reply_markup=kb)
 
-```python
+
 # ============================================================
 # بخش ۷: هندلر Start و ثبت‌نام
 # ============================================================
