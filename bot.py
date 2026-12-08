@@ -746,8 +746,7 @@ def choose_realm(call):
         f"قلمرو: <b>{REALMS[realm]['name']}</b>",
         call.message.chat.id, call.message.message_id,
     )
-    bot.send_message(call.message.chat.id, "منوی اصلی آماده است:", 
-# تو تابع start:
+    bot.send_message(call.message.chat.id, "منوی اصلی آماده است:", reply_markup=main_inline_menu())
 bot.send_message(..., reply_markup=main_inline_menu())
 
 # تو تابع choose_realm:
