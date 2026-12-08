@@ -29,7 +29,7 @@ bot = telebot.TeleBot(TOKEN, parse_mode="HTML")
 DB_PATH = "shahan_pars.db"
 
 # ============================================================
-# بخش ۲: داده‌های بازی (قلمروها، ساختمون‌ها، تنظیمات درآمد)
+# بخش ۲: داده‌های بازی
 # ============================================================
 REALMS = {
     "pars":  {"name": "پارس",  "desc": "سرزمین اصلی هخامنشیان"},
@@ -45,43 +45,13 @@ HOURLY_BASE_GOLD = 10_000
 LEVEL_MULTIPLIER = 1.5
 MAX_ACCUMULATION_HOURS = 8
 
-# ساختمون‌ها (هزینه‌ها فقط طلا، ضریب ارتقا ۱.۷۵ - معدن طلا ۱۰۰ هزار، بقیه ۷۵ هزار)
+# ساختمون‌ها (هزینه‌ها فقط طلا، ضریب ۱.۷۵، معدن طلا ۱۰۰ هزار، بقیه ۷۵ هزار)
 BUILDINGS = {
-    "gold_mine": {
-        "name": "🪙 معدن طلا",
-        "max_level": 10,
-        "base_production": {"gold": 100},
-        "upgrade_cost": {"gold": 100000},
-        "cost_multiplier": 1.75,
-    },
-    "farm": {
-        "name": "🌾 مزرعه",
-        "max_level": 10,
-        "base_production": {"food": 50},
-        "upgrade_cost": {"gold": 75000},
-        "cost_multiplier": 1.75,
-    },
-    "lumberjack": {
-        "name": "🪵 چوب‌بری",
-        "max_level": 10,
-        "base_production": {"wood": 30},
-        "upgrade_cost": {"gold": 75000},
-        "cost_multiplier": 1.75,
-    },
-    "quarry": {
-        "name": "⛏️ معدن سنگ",
-        "max_level": 10,
-        "base_production": {"stone": 25},
-        "upgrade_cost": {"gold": 75000},
-        "cost_multiplier": 1.75,
-    },
-    "iron_mine": {
-        "name": "⚒️ معدن آهن",
-        "max_level": 10,
-        "base_production": {"iron": 10},
-        "upgrade_cost": {"gold": 75000},
-        "cost_multiplier": 1.75,
-    },
+    "gold_mine": {"name": "🪙 معدن طلا", "max_level": 10, "base_production": {"gold": 100}, "upgrade_cost": {"gold": 100000}, "cost_multiplier": 1.75},
+    "farm": {"name": "🌾 مزرعه", "max_level": 10, "base_production": {"food": 50}, "upgrade_cost": {"gold": 75000}, "cost_multiplier": 1.75},
+    "lumberjack": {"name": "🪵 چوب‌بری", "max_level": 10, "base_production": {"wood": 30}, "upgrade_cost": {"gold": 75000}, "cost_multiplier": 1.75},
+    "quarry": {"name": "⛏️ معدن سنگ", "max_level": 10, "base_production": {"stone": 25}, "upgrade_cost": {"gold": 75000}, "cost_multiplier": 1.75},
+    "iron_mine": {"name": "⚒️ معدن آهن", "max_level": 10, "base_production": {"iron": 10}, "upgrade_cost": {"gold": 75000}, "cost_multiplier": 1.75},
 }
 
 # ============================================================
@@ -109,7 +79,7 @@ def init_db():
         id INTEGER PRIMARY KEY AUTOINCREMENT, husband_id INTEGER, wife_id INTEGER, 
         status TEXT DEFAULT 'pending', proposal_date TEXT, marriage_date TEXT, 
         dowry_gold INTEGER DEFAULT 0, dowry_gem INTEGER DEFAULT 0, 
-        love_level INTEGER DEFAULT 50, last_relation TEXT
+        love_level INTEGER DEFAULT 50, last_relation TEXT, dowry_paid INTEGER DEFAULT 0
     )''')
 
     c.execute('''CREATE TABLE IF NOT EXISTS children (
@@ -122,18 +92,18 @@ def init_db():
         level INTEGER DEFAULT 1, last_collect TEXT, UNIQUE(user_id, building_id)
     )''')
 
-    # ستون‌های جدید
     add_column_if_not_exists(c, "players", "iron", "INTEGER DEFAULT 0")
     add_column_if_not_exists(c, "players", "horse", "INTEGER DEFAULT 0")
     add_column_if_not_exists(c, "players", "science", "INTEGER DEFAULT 0")
     add_column_if_not_exists(c, "players", "population", "INTEGER DEFAULT 100")
     add_column_if_not_exists(c, "players", "last_hourly_income", "TEXT")
+    add_column_if_not_exists(c, "marriages", "dowry_paid", "INTEGER DEFAULT 0")
 
     conn.commit()
     conn.close()
 
 # ============================================================
-# بخش ۴: توابع کمکی اصلی (درآمد، بازیکن، ساختمون)
+# بخش ۴: توابع کمکی اصلی
 # ============================================================
 def calculate_hourly_income(level):
     multiplier = LEVEL_MULTIPLIER ** (level - 1)
@@ -175,7 +145,6 @@ def get_player(user_id):
                 conn.commit()
         except Exception:
             pass
-            
     conn.close()
     return player
 
@@ -201,6 +170,42 @@ def format_resources(player):
             f"🍖 {player['food']:,}   💎 {player['gem']:,}   🧵 {player['silk']:,}\n"
             f"⛏️ {player.get('iron', 0):,}   🐎 {player.get('horse', 0):,}   📚 {player.get('science', 0):,}")
 
+# ---------- ازدواج ----------
+def get_marriage(user_id):
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute('''SELECT * FROM marriages WHERE (husband_id=? OR wife_id=?) AND status IN ("married", "widow") ORDER BY id DESC LIMIT 1''', (user_id, user_id))
+    row = c.fetchone()
+    conn.close()
+    return row
+
+def get_spouse_id(user_id):
+    m = get_marriage(user_id)
+    return None if not m else (m[1] if m[1] != user_id else m[2])
+
+def can_marry_again(user_id):
+    p = get_player(user_id)
+    if not p or not p.get("divorce_date"): return True
+    try:
+        return (datetime.now() - datetime.fromisoformat(p["divorce_date"])).total_seconds() >= 86400
+    except: return True
+
+def get_pending_proposal(user_id):
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT id FROM marriages WHERE (husband_id=? OR wife_id=?) AND status='pending'", (user_id, user_id))
+    row = c.fetchone()
+    conn.close()
+    return row is not None
+
+def get_unpaid_dowry(user_id):
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT SUM(dowry_gold) FROM marriages WHERE husband_id=? AND status='divorced' AND dowry_paid=0", (user_id,))
+    row = c.fetchone()
+    conn.close()
+    return row[0] if row and row[0] else 0
+
 # ---------- ساختمون‌ها ----------
 def get_user_buildings(user_id):
     conn = sqlite3.connect(DB_PATH)
@@ -214,39 +219,14 @@ def get_user_buildings(user_id):
 def get_current_accumulation(bldg_data):
     bldg_info = BUILDINGS.get(bldg_data["building_id"])
     if not bldg_info: return {}
-    try:
-        last = datetime.fromisoformat(bldg_data["last_collect"])
-    except Exception:
-        last = datetime.now()
+    try: last = datetime.fromisoformat(bldg_data["last_collect"])
+    except: last = datetime.now()
     elapsed_hours = min((datetime.now() - last).total_seconds() / 3600, MAX_ACCUMULATION_HOURS)
-    accumulated = {}
-    for res, base in bldg_info["base_production"].items():
-        amount = int(base * bldg_data["level"] * elapsed_hours)
-        if amount > 0:
-            accumulated[res] = amount
-    return accumulated
-
-def buy_building(user_id, building_id):
-    if building_id not in BUILDINGS: return False, "نامعتبر"
-    player = get_player(user_id)
-    if not player: return False, "اول /start بزن"
-    if any(b["building_id"] == building_id for b in get_user_buildings(user_id)): return False, "داری"
-    cost = BUILDINGS[building_id]["upgrade_cost"].get("gold", 0)
-    if player["gold"] < cost: return False, "❌ طلا کافی نداری"
-    
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute("UPDATE players SET gold = gold - ? WHERE user_id=?", (cost, user_id))
-    conn.execute("INSERT INTO buildings (user_id, building_id, level, last_collect) VALUES (?, ?, 1, ?)", 
-                 (user_id, building_id, datetime.now().isoformat()))
-    conn.commit()
-    conn.close()
-    return True, f"✅ {BUILDINGS[building_id]['name']} ساخته شد!"
+    return {res: int(base * bldg_data["level"] * elapsed_hours) for res, base in bldg_info["base_production"].items() if int(base * bldg_data["level"] * elapsed_hours) > 0}
 
 def upgrade_building(user_id, building_id):
     if building_id not in BUILDINGS: return False, "نامعتبر"
-    bldg = BUILDINGS[building_id]
-    player = get_player(user_id)
-    
+    bldg, player = BUILDINGS[building_id], get_player(user_id)
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("SELECT level FROM buildings WHERE user_id=? AND building_id=?", (user_id, building_id))
@@ -254,17 +234,14 @@ def upgrade_building(user_id, building_id):
     if not row: 
         conn.close()
         return False, "نداری"
-    
     lvl = row[0]
     if lvl >= bldg["max_level"]: 
         conn.close()
         return False, "حداکثر سطح"
-    
-    cost = int(bldg["upgrade_cost"].get("gold", 0) * (bldg["cost_multiplier"] ** lvl))
+    cost = int(bldg["upgrade_cost"].get("gold", 0) * (bldg["cost_multiplier"] ** (lvl - 1)))
     if player["gold"] < cost: 
         conn.close()
         return False, f"❌ {cost:,} طلا نیاز است"
-    
     conn.execute("UPDATE players SET gold = gold - ? WHERE user_id=?", (cost, user_id))
     conn.execute("UPDATE buildings SET level = level + 1 WHERE user_id=? AND building_id=?", (user_id, building_id))
     conn.commit()
@@ -281,38 +258,21 @@ def collect_building(user_id, building_id):
     if not row: 
         conn.close()
         return None, "نداری"
-    
     level, last_collect = row
     try: elapsed = min((datetime.now() - datetime.fromisoformat(last_collect)).total_seconds() / 3600, MAX_ACCUMULATION_HOURS)
     except: elapsed = 0
-        
     if elapsed < 0.1: 
         conn.close()
         return None, "صبر کن"
-        
     prod = {res: int(base * level * elapsed) for res, base in bldg["base_production"].items() if int(base * level * elapsed) > 0}
     if not prod: 
         conn.close()
         return None, "خالی"
-        
     for r, a in prod.items(): conn.execute(f"UPDATE players SET {r} = {r} + ? WHERE user_id=?", (a, user_id))
     conn.execute("UPDATE buildings SET last_collect=? WHERE user_id=? AND building_id=?", (datetime.now().isoformat(), user_id, building_id))
     conn.commit()
     conn.close()
     return prod, None
-
-# ---------- ازدواج ----------
-def get_marriage(user_id):
-    conn = sqlite3.connect(DB_PATH)
-    c = conn.cursor()
-    c.execute('''SELECT * FROM marriages WHERE (husband_id=? OR wife_id=?) AND status IN ("married", "widow") ORDER BY id DESC LIMIT 1''', (user_id, user_id))
-    row = c.fetchone()
-    conn.close()
-    return row
-
-def get_spouse_id(user_id):
-    m = get_marriage(user_id)
-    return None if not m else (m[1] if m[1] != user_id else m[2])
 
 # ============================================================
 # بخش ۵: کیبوردها
@@ -324,34 +284,12 @@ def main_inline_menu():
         types.InlineKeyboardButton("💰 منابع", callback_data="menu_economy"),
         types.InlineKeyboardButton("💍 ازدواج", callback_data="menu_marriage"),
         types.InlineKeyboardButton("📊 وضعیت من", callback_data="menu_status"),
-        types.InlineKeyboardButton("🔬 فناوری", callback_data="menu_tech"),
-        types.InlineKeyboardButton("⚔️ ارتش من", callback_data="menu_army"),
     )
-    return kb
-
-def glassy_inline(*buttons):
-    kb = types.InlineKeyboardMarkup()
-    row = []
-    for text, callback in buttons:
-        row.append(types.InlineKeyboardButton(text, callback_data=callback))
-        if len(row) == 2:
-            kb.row(*row)
-            row = []
-    if row: kb.row(*row)
     return kb
 
 # ============================================================
 # بخش ۶: توابع نمایش منوها
 # ============================================================
-def show_castle(chat_id, user_id, msg_id=None):
-    player = get_player(user_id)
-    text = f"<b>🏰 قلعه سلطنتی سطح {player['castle_level']}</b>\n\nفرمانروا: {player['name']}\nقلمرو: {REALMS.get(player['realm'], {}).get('name', '-')}\n\n{format_resources(player)}"
-    kb = types.InlineKeyboardMarkup().add(types.InlineKeyboardButton("🔙 بازگشت", callback_data="menu_back"))
-    if msg_id:
-        try: bot.edit_message_text(text, chat_id, msg_id, reply_markup=kb)
-        except: pass
-    else: bot.send_message(chat_id, text, reply_markup=kb)
-
 def show_economy(chat_id, user_id, msg_id=None):
     player = get_player(user_id)
     text = (f"<b>💰 منابع و اقتصاد</b>\n\n"
@@ -361,52 +299,18 @@ def show_economy(chat_id, user_id, msg_id=None):
             f"<b>📈 درآمد ساعتی پایه:</b>\n"
             f"🪙 +10,000 طلا\n"
             f"📦 +50,000 بقیه منابع (با هر لول ۱.۵ برابر میشه)")
-    
     kb = types.InlineKeyboardMarkup(row_width=1)
     kb.add(types.InlineKeyboardButton("🏗️ ورود به بخش ساخت و ساز", callback_data="menu_build"))
     kb.add(types.InlineKeyboardButton("🔙 بازگشت به منو", callback_data="menu_back"))
-    
-    if msg_id:
-        try: bot.edit_message_text(text, chat_id, msg_id, reply_markup=kb)
-        except: pass
-    else: 
-        bot.send_message(chat_id, text, reply_markup=kb)
-
-def show_status(chat_id, user_id, msg_id=None):
-    player = get_player(user_id)
-    text = f"<b>📊 وضعیت فرمانروا {player['name']}</b>\n\n⭐ سطح: {player['level']}\n🏰 قلعه: سطح {player['castle_level']}\n\n{format_resources(player)}"
-    kb = types.InlineKeyboardMarkup().add(types.InlineKeyboardButton("🔙 بازگشت", callback_data="menu_back"))
     if msg_id:
         try: bot.edit_message_text(text, chat_id, msg_id, reply_markup=kb)
         except: pass
     else: bot.send_message(chat_id, text, reply_markup=kb)
 
-def show_marriage(chat_id, user_id):
-    player = get_player(user_id)
-    if not player: return
-    m = get_marriage(user_id)
-    text = "<b>💍 سیستم ازدواج سلطنتی</b>\n\n"
-    
-    if m and m[3] == "married":
-        spouse = get_player(get_spouse_id(user_id))
-        text += f"وضعیت: <b>متأهل</b>\nهمسر: <b>{spouse['name']}</b>\nمیزان علاقه: {m[8]}/100\n"
-        kb = glassy_inline(("❤️ رابطه", "relation_menu"), ("💔 طلاق", "divorce_menu"))
-    elif m and m[3] == "widow":
-        text += "وضعیت: <b>بیوه</b>\n(۷ روز بدون رابطه)\n"
-        kb = glassy_inline(("💌 ازدواج مجدد", "propose_info"),)
-    else:
-        text += "وضعیت: <b>مجرد</b>\n\nبرای پیشنهاد، روی پیام طرف <b>ریپلای</b> کن و بنویس <code>ازدواج</code>"
-        kb = glassy_inline(("📜 قوانین", "marriage_rules"),)
-    
-    kb.add(types.InlineKeyboardButton("🔙 بازگشت به منو", callback_data="menu_back"))
-    bot.send_message(chat_id, text, reply_markup=kb)
-
-def send_build_menu(chat_id, user_id, edit_message_id=None):
+def show_build_menu(chat_id, user_id, edit_message_id=None):
     player = get_player(user_id)
     if not player: return
     buildings = get_user_buildings(user_id)
-    owned_ids = {b["building_id"] for b in buildings}
-    
     text = f"<b>🏗️ ساخت‌وساز</b>\n\n🪙 موجودی طلا: {player['gold']:,}\n\n"
     kb = types.InlineKeyboardMarkup(row_width=1)
     
@@ -420,14 +324,7 @@ def send_build_menu(chat_id, user_id, edit_message_id=None):
                 text += f"• {bldg['name']} — سطح {b['level']} (📦 {acc_str})\n"
                 kb.add(types.InlineKeyboardButton(f"⚙️ مدیریت {bldg['name']}", callback_data=f"bldg_manage_{b['building_id']}"))
         text += "\n"
-            
-    available = [bid for bid in BUILDINGS if bid not in owned_ids]
-    if available:
-        text += "<b>خرید ساختمون جدید:</b>\n"
-        for bid in available:
-            bldg = BUILDINGS[bid]
-            kb.add(types.InlineKeyboardButton(f"🏗 {bldg['name']} ({bldg['upgrade_cost']['gold']:,} طلا)", callback_data=f"bldg_buy_{bid}"))
-            
+    
     kb.add(types.InlineKeyboardButton("🔙 بازگشت به منابع", callback_data="menu_economy"))
     if edit_message_id:
         try: bot.edit_message_text(text, chat_id, edit_message_id, reply_markup=kb)
@@ -439,28 +336,67 @@ def show_building_details(chat_id, message_id, user_id, building_id):
     bldg = BUILDINGS[building_id]
     my_bldg = next((b for b in get_user_buildings(user_id) if b["building_id"] == building_id), None)
     if not my_bldg: return
-
     level = my_bldg["level"]
-    cost_gold = int(bldg["upgrade_cost"].get("gold", 0) * (bldg["cost_multiplier"] ** level)) if level < bldg["max_level"] else 0
+    cost_gold = int(bldg["upgrade_cost"].get("gold", 0) * (bldg["cost_multiplier"] ** (level - 1))) if level < bldg["max_level"] else 0
     upgrade_text = f"\n💰 هزینه ارتقا به سطح {level+1}: {cost_gold:,} طلا" if level < bldg["max_level"] else "\n✨ حداکثر سطح"
-
     acc = get_current_accumulation(my_bldg)
     acc_str = "، ".join(f"{amt:,} {res}" for res, amt in acc.items()) if acc else "خالی"
-
     text = f"<b>{bldg['name']} — سطح {level}/{bldg['max_level']}</b>\n\n📦 موجودی آماده برداشت: <b>{acc_str}</b>{upgrade_text}"
-    
     kb = types.InlineKeyboardMarkup(row_width=1)
-    collect_btn_text = f"💰 برداشت ({acc_str})" if acc else "💰 برداشت (خالی)"
-    kb.add(types.InlineKeyboardButton(collect_btn_text, callback_data=f"bldg_collect_{building_id}"))
-    
+    kb.add(types.InlineKeyboardButton(f"💰 برداشت ({acc_str})" if acc else "💰 برداشت (خالی)", callback_data=f"bldg_collect_{building_id}"))
     if level < bldg["max_level"]: 
         kb.add(types.InlineKeyboardButton(f"⬆️ ارتقا به سطح {level+1}", callback_data=f"bldg_upgrade_{building_id}"))
     kb.add(types.InlineKeyboardButton("🔙 بازگشت به ساخت‌وساز", callback_data="menu_build"))
-    
     bot.edit_message_text(text, chat_id, message_id, reply_markup=kb)
 
+# --- منوی مخفی ارتقا ---
+def show_upgrade_menu(chat_id, user_id):
+    player = get_player(user_id)
+    buildings = get_user_buildings(user_id)
+    text = f"<b>⬆️ ارتقای ساختمون‌ها</b>\n\n🪙 موجودی طلا: {player['gold']:,}\n\nبرای ارتقا روی هر دکمه کلیک کن:"
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    
+    for b in buildings:
+        bldg = BUILDINGS.get(b["building_id"])
+        if bldg and b["level"] < bldg["max_level"]:
+            cost = int(bldg["upgrade_cost"].get("gold", 0) * (bldg["cost_multiplier"] ** (b["level"] - 1)))
+            kb.add(types.InlineKeyboardButton(f"{bldg['name']} (لول {b['level']} ➡️ {b['level']+1}) - {cost:,} طلا", callback_data=f"bldg_upgrade_{b['building_id']}"))
+        elif bldg:
+            kb.add(types.InlineKeyboardButton(f"{bldg['name']} (حداکثر سطح)", callback_data="noop"))
+            
+    kb.add(types.InlineKeyboardButton("🔙 بازگشت به منو", callback_data="menu_back"))
+    bot.send_message(chat_id, text, reply_markup=kb)
+
+def show_marriage(chat_id, user_id):
+    player = get_player(user_id)
+    if not player: return
+    m = get_marriage(user_id)
+    unpaid = get_unpaid_dowry(user_id)
+    text = "<b>💍 سیستم ازدواج سلطنتی</b>\n\n"
+    kb = types.InlineKeyboardMarkup(row_width=2)
+    
+    if unpaid > 0:
+        text += f"⚠️ شما {unpaid:,} طلا مهریه پرداخت نشده دارید!\n\n"
+        kb.add(types.InlineKeyboardButton("💸 پرداخت مهریه", callback_data="dowry_pay_menu"))
+    
+    if m and m[3] == "married":
+        spouse = get_player(get_spouse_id(user_id))
+        text += f"وضعیت: <b>متأهل</b>\nهمسر: <b>{spouse['name']}</b>\nمیزان علاقه: {m[8]}/100\nمهریه: {m[6]:,} طلا"
+        kb.add(types.InlineKeyboardButton("❤️ رابطه", callback_data="relation_menu"))
+        kb.add(types.InlineKeyboardButton("👶 فرزندان", callback_data="my_children"))
+        kb.add(types.InlineKeyboardButton("💔 طلاق", callback_data="divorce_menu"))
+    elif m and m[3] == "widow":
+        text += "وضعیت: <b>بیوه</b>"
+        kb.add(types.InlineKeyboardButton("💌 ازدواج مجدد", callback_data="propose_info"))
+    else:
+        text += "وضعیت: <b>مجرد</b>\n\nبرای پیشنهاد، روی پیام طرف <b>ریپلای</b> کن و بنویس <code>ازدواج</code>"
+        kb.add(types.InlineKeyboardButton("📜 قوانین", callback_data="marriage_rules"))
+        
+    kb.add(types.InlineKeyboardButton("🔙 بازگشت به منو", callback_data="menu_back"))
+    bot.send_message(chat_id, text, reply_markup=kb)
+
 # ============================================================
-# بخش ۷: هندلرهای Start و ثبت‌نام
+# بخش ۷: هندلر Start و ثبت‌نام (با ساخت خودکار ساختمون‌های لول ۱)
 # ============================================================
 @bot.message_handler(commands=['start', 'menu'])
 def start_handler(message):
@@ -468,14 +404,10 @@ def start_handler(message):
     player = get_player(user_id)
     if not player:
         kb = types.InlineKeyboardMarkup(row_width=2)
-        kb.add(
-            types.InlineKeyboardButton("👨 مرد", callback_data="gender_male"), 
-            types.InlineKeyboardButton("👩 زن", callback_data="gender_female")
-        )
+        kb.add(types.InlineKeyboardButton("👨 مرد", callback_data="gender_male"), types.InlineKeyboardButton("👩 زن", callback_data="gender_female"))
         bot.send_message(message.chat.id, "سلام فرمانروای جوان 👑\n\nبه بازی <b>شاهان پارس</b> خوش آمدی!\nابتدا جنسیت خود را انتخاب کن:", reply_markup=kb)
     else:
         bot.send_message(message.chat.id, f"دوباره خوش اومدی <b>{player['name']}</b>!\nقلمرو: <b>{REALMS.get(player['realm'], {}).get('name', 'نامشخص')}</b>\n\n{format_resources(player)}", reply_markup=main_inline_menu())
-
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("gender_"))
 def set_gender(call):
@@ -485,75 +417,59 @@ def set_gender(call):
         kb.add(types.InlineKeyboardButton(f"🏞 {data['name']} — {data['desc']}", callback_data=f"realm_{rid}_{gender}"))
     bot.edit_message_text("حالا قلمرو خود را انتخاب کن:", call.message.chat.id, call.message.message_id, reply_markup=kb)
 
-
 @bot.callback_query_handler(func=lambda c: c.data.startswith("realm_"))
 def choose_realm(call):
     parts = call.data.split("_")
     realm, gender, user_id = parts[1], parts[2], call.from_user.id
     name = call.from_user.first_name or "فرمانروا"
-    
     player = {
-        "user_id": user_id, "username": call.from_user.username, "name": name, 
-        "gender": gender, "realm": realm, "level": 1, "xp": 0, 
-        "gold": 800, "wood": 600, "stone": 500, "food": 1000, "gem": 30, "silk": 10, 
-        "iron": 0, "horse": 0, "science": 0, "population": 100, 
-        "castle_level": 1, "last_collect": datetime.now().isoformat(), 
+        "user_id": user_id, "username": call.from_user.username, "name": name, "gender": gender, 
+        "realm": realm, "level": 1, "xp": 0, "gold": 800, "wood": 600, "stone": 500, 
+        "food": 1000, "gem": 30, "silk": 10, "iron": 0, "horse": 0, "science": 0, 
+        "population": 100, "castle_level": 1, "last_collect": datetime.now().isoformat(), 
         "last_relation": None, "divorce_date": None, "created_at": datetime.now().isoformat(), 
         "last_hourly_income": datetime.now().isoformat()
     }
     save_player(player)
     
+    # ساختن همه ساختمون‌ها در لول ۱ برای بازیکن جدید
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    for b_id in BUILDINGS.keys():
+        c.execute("INSERT INTO buildings (user_id, building_id, level, last_collect) VALUES (?, ?, 1, ?)", 
+                  (user_id, b_id, datetime.now().isoformat()))
+    conn.commit()
+    conn.close()
+
     bot.edit_message_text(f"✅ ثبت‌نام کامل شد!\nجنسیت: {'مرد' if gender == 'male' else 'زن'}\nقلمرو: <b>{REALMS[realm]['name']}</b>", call.message.chat.id, call.message.message_id)
     bot.send_message(call.message.chat.id, "منوی اصلی آماده است:", reply_markup=main_inline_menu())
 
-
 # ============================================================
-# بخش ۸: کالبک‌های منوی اصلی
+# بخش ۸: کالبک‌های منو و ساختمون
 # ============================================================
 @bot.callback_query_handler(func=lambda c: c.data.startswith("menu_"))
 def cb_main_menu(call):
     action = call.data.replace("menu_", "")
-    if action == "castle": 
-        show_castle(call.message.chat.id, call.from_user.id, call.message.message_id)
-    elif action == "economy": 
-        show_economy(call.message.chat.id, call.from_user.id, call.message.message_id)
-    elif action == "build": 
-        send_build_menu(call.message.chat.id, call.from_user.id, call.message.message_id)
-    elif action == "status": 
-        show_status(call.message.chat.id, call.from_user.id, call.message.message_id)
+    if action == "economy": show_economy(call.message.chat.id, call.from_user.id, call.message.message_id)
+    elif action == "build": show_build_menu(call.message.chat.id, call.from_user.id, call.message.message_id)
     elif action == "marriage":
         try: bot.delete_message(call.message.chat.id, call.message.message_id)
         except: pass
         show_marriage(call.message.chat.id, call.from_user.id)
     elif action == "back":
         bot.edit_message_text("🏰 <b>منوی اصلی شاهان پارس</b>\n\nیک گزینه را انتخاب کنید:", call.message.chat.id, call.message.message_id, reply_markup=main_inline_menu())
-    else:
-        bot.answer_callback_query(call.id, "⏳ به زودی...")
-
-
-# ============================================================
-# بخش ۹: کالبک‌های ساختمون‌ها
-# ============================================================
-@bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_buy_"))
-def cb_buy(call):
-    success, msg = buy_building(call.from_user.id, call.data.replace("bldg_buy_", ""))
-    bot.answer_callback_query(call.id, msg, show_alert=not success)
-    if success: 
-        send_build_menu(call.message.chat.id, call.from_user.id, call.message.message_id)
-
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_manage_"))
 def cb_manage(call):
     show_building_details(call.message.chat.id, call.message.message_id, call.from_user.id, call.data.replace("bldg_manage_", ""))
-
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_upgrade_"))
 def cb_upgrade(call):
     success, msg = upgrade_building(call.from_user.id, call.data.replace("bldg_upgrade_", ""))
     bot.answer_callback_query(call.id, msg, show_alert=not success)
     if success: 
-        show_building_details(call.message.chat.id, call.message.message_id, call.from_user.id, call.data.replace("bldg_upgrade_", ""))
-
+        try: show_building_details(call.message.chat.id, call.message.message_id, call.from_user.id, call.data.replace("bldg_upgrade_", ""))
+        except: show_upgrade_menu(call.message.chat.id, call.from_user.id)
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("bldg_collect_"))
 def cb_collect(call):
@@ -565,227 +481,280 @@ def cb_collect(call):
         parts = [f"{icons.get(r, r)} +{amt:,} {r}" for r, amt in prod.items()]
         bot.answer_callback_query(call.id, "✅ برداشت شد")
         bot.send_message(call.message.chat.id, "💰 <b>برداشت موفق!</b>\n\n" + "\n".join(parts))
-        show_building_details(call.message.chat.id, call.message.message_id, call.from_user.id, call.data.replace("bldg_collect_", ""))
+        try: show_building_details(call.message.chat.id, call.message.message_id, call.from_user.id, call.data.replace("bldg_collect_", ""))
+        except: pass
 
+@bot.callback_query_handler(func=lambda c: c.data == "noop")
+def cb_noop(call): bot.answer_callback_query(call.id)
 
 # ============================================================
-# بخش ۱۰: کالبک‌های ازدواج و پیشنهاد
+# بخش ۹: کالبک‌های ازدواج
 # ============================================================
-@bot.message_handler(func=lambda m: m.reply_to_message and m.text and m.text.strip() in ["ازدواج", "💍 ازدواج"])
+@bot.message_handler(func=lambda m: m.reply_to_message and m.text and m.text.strip().startswith("ازدواج"))
 def propose_by_reply(message):
     user_id, target_id = message.from_user.id, message.reply_to_message.from_user.id
-    if user_id == target_id: 
-        return bot.reply_to(message, "نمی‌تونی به خودت پیشنهاد بدی!")
-    if get_marriage(user_id) or get_marriage(target_id): 
-        return bot.reply_to(message, "یکی از طرفین متأهل است.")
+    if user_id == target_id: return bot.reply_to(message, "نمی‌تونی به خودت پیشنهاد بدی!")
+    if not can_marry_again(user_id): return bot.reply_to(message, "❌ هنوز در زمان عده هستی (۱ روز بعد از طلاق).")
+    if get_pending_proposal(user_id): return bot.reply_to(message, "❌ شما یک پیشنهاد در انتظار پاسخ دارید.")
+    if get_pending_proposal(target_id): return bot.reply_to(message, "❌ طرف مقابل یک پیشنهاد در انتظار پاسخ دارد.")
+    if get_marriage(user_id) or get_marriage(target_id): return bot.reply_to(message, "❌ یکی از طرفین متأهل است.")
+    
+    unpaid = get_unpaid_dowry(user_id)
+    if unpaid > 0: return bot.reply_to(message, f"❌ شما {unpaid:,} طلا مهریه پرداخت نشده دارید! ابتدا آن را پرداخت کنید.")
+
+    parts = message.text.split()
+    dowry = 50000
+    if len(parts) > 1 and parts[1].isdigit(): dowry = int(parts[1])
 
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
-    c.execute("INSERT INTO marriages (husband_id, wife_id, status, proposal_date, love_level) VALUES (?, ?, 'pending', ?, 40)", (user_id, target_id, datetime.now().isoformat()))
+    c.execute("INSERT INTO marriages (husband_id, wife_id, status, proposal_date, love_level, dowry_gold) VALUES (?, ?, 'pending', ?, 40, ?)", (user_id, target_id, datetime.now().isoformat(), dowry))
     marriage_id = c.lastrowid
     conn.commit()
     conn.close()
 
-    bot.reply_to(message, "✅ پیشنهاد ارسال شد.")
-    
-    kb = types.InlineKeyboardMarkup()
+    bot.reply_to(message, f"✅ پیشنهاد با مهریه {dowry:,} طلا ارسال شد.")
+    kb = types.InlineKeyboardMarkup(row_width=1)
     kb.add(
         types.InlineKeyboardButton("✅ قبول", callback_data=f"propose_accept_{marriage_id}"), 
-        types.InlineKeyboardButton("❌ رد", callback_data=f"propose_reject_{marriage_id}")
+        types.InlineKeyboardButton("❌ رد", callback_data=f"propose_reject_{marriage_id}"),
+        types.InlineKeyboardButton("🤝 مذاکره", callback_data=f"propose_negotiate_{marriage_id}")
     )
-    try: 
-        bot.send_message(target_id, "💍 <b>پیشنهاد ازدواج جدید</b>\n\nآیا این پیشنهاد را می‌پذیرید؟", reply_markup=kb)
-    except: 
-        pass
-
+    try: bot.send_message(target_id, f"💍 <b>پیشنهاد ازدواج جدید</b>\n\nمهریه پیشنهادی: <b>{dowry:,} طلا</b>\n\nآیا این پیشنهاد را می‌پذیرید؟", reply_markup=kb)
+    except: pass
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("propose_"))
 def cb_propose(call):
-    action = "accept" if "accept" in call.data else "reject"
+    action = call.data.split("_")[1]
     m_id = int(call.data.split("_")[-1])
-    
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
-    c.execute("SELECT status FROM marriages WHERE id=?", (m_id,))
+    c.execute("SELECT husband_id, wife_id, status, dowry_gold FROM marriages WHERE id=?", (m_id,))
     row = c.fetchone()
     
-    if not row or row[0] != 'pending': 
+    if not row or row[2] != 'pending': 
         conn.close()
-        return bot.answer_callback_query(call.id, "نامعتبر", show_alert=True)
-    
+        return bot.answer_callback_query(call.id, "این پیشنهاد منقضی شده است.", show_alert=True)
+        
+    husband_id, wife_id, _, dowry = row
+    user_id = call.from_user.id
+
     if action == "accept":
+        if get_marriage(husband_id) or get_marriage(wife_id):
+            c.execute("UPDATE marriages SET status='cancelled' WHERE id=?", (m_id,))
+            conn.commit()
+            conn.close()
+            return bot.answer_callback_query(call.id, "یکی از طرفین قبلاً متأهل شده", show_alert=True)
         c.execute("UPDATE marriages SET status='married', marriage_date=? WHERE id=?", (datetime.now().isoformat(), m_id))
+        conn.commit()
         bot.edit_message_text("💍 ازدواج ثبت شد! 🎉", call.message.chat.id, call.message.message_id)
-    else:
+        try: bot.send_message(husband_id, f"🎉 پیشنهاد شما قبول شد! شما با مهریه {dowry:,} طلا ازدواج کردید.")
+        except: pass
+    elif action == "reject":
         c.execute("UPDATE marriages SET status='rejected' WHERE id=?", (m_id,))
+        conn.commit()
         bot.edit_message_text("❌ پیشنهاد رد شد.", call.message.chat.id, call.message.message_id)
-    
-    conn.commit()
+        try: bot.send_message(husband_id, "❌ پیشنهاد ازدواج شما رد شد.")
+        except: pass
+    elif action == "negotiate":
+        bot.answer_callback_query(call.id)
+        msg = bot.send_message(wife_id, "🤝 لطفاً مبلغ مهریه جدید را به عدد (طلا) بنویسید:", reply_markup=types.ForceReply())
+        bot.register_next_step_handler(msg, process_negotiation, m_id, husband_id, wife_id)
+        return
     conn.close()
 
-
-# ============================================================
-# بخش ۱۰: هندلر پیشنهاد و کالبک‌های ازدواج
-# ============================================================
-@bot.message_handler(func=lambda m: m.reply_to_message and m.text and m.text.strip() in ["ازدواج", "💍 ازدواج"])
-def propose_by_reply(message):
-    user_id, target_id = message.from_user.id, message.reply_to_message.from_user.id
-    if user_id == target_id: 
-        return bot.reply_to(message, "نمی‌تونی به خودت پیشنهاد بدی!")
-    if get_marriage(user_id) or get_marriage(target_id): 
-        return bot.reply_to(message, "یکی از طرفین متأهل است.")
-
+def process_negotiation(message, m_id, husband_id, wife_id):
+    if not message.text.isdigit(): return bot.reply_to(message, "❌ لطفاً فقط عدد بنویسید.")
+    new_dowry = int(message.text)
     conn = sqlite3.connect(DB_PATH)
-    c = conn.cursor()
-    c.execute("INSERT INTO marriages (husband_id, wife_id, status, proposal_date, love_level) VALUES (?, ?, 'pending', ?, 40)", (user_id, target_id, datetime.now().isoformat()))
-    marriage_id = c.lastrowid
+    conn.execute("UPDATE marriages SET dowry_gold=? WHERE id=?", (new_dowry, m_id))
     conn.commit()
     conn.close()
-
-    bot.reply_to(message, "✅ پیشنهاد ارسال شد.")
     
-    kb = types.InlineKeyboardMarkup()
-    kb.add(
-        types.InlineKeyboardButton("✅ قبول", callback_data=f"propose_accept_{marriage_id}"), 
-        types.InlineKeyboardButton("❌ رد", callback_data=f"propose_reject_{marriage_id}")
-    )
-    try: 
-        bot.send_message(target_id, "💍 <b>پیشنهاد ازدواج جدید</b>\n\nآیا این پیشنهاد را می‌پذیرید؟", reply_markup=kb)
-    except: 
-        pass
-
-
-@bot.callback_query_handler(func=lambda c: c.data.startswith("propose_"))
-def cb_propose(call):
-    action = "accept" if "accept" in call.data else "reject"
-    m_id = int(call.data.split("_")[-1])
-    
-    conn = sqlite3.connect(DB_PATH)
-    c = conn.cursor()
-    c.execute("SELECT status FROM marriages WHERE id=?", (m_id,))
-    row = c.fetchone()
-    
-    if not row or row[0] != 'pending': 
-        conn.close()
-        return bot.answer_callback_query(call.id, "نامعتبر", show_alert=True)
-    
-    if action == "accept":
-        c.execute("UPDATE marriages SET status='married', marriage_date=? WHERE id=?", (datetime.now().isoformat(), m_id))
-        bot.edit_message_text("💍 ازدواج ثبت شد! 🎉", call.message.chat.id, call.message.message_id)
-    else:
-        c.execute("UPDATE marriages SET status='rejected' WHERE id=?", (m_id,))
-        bot.edit_message_text("❌ پیشنهاد رد شد.", call.message.chat.id, call.message.message_id)
-    
-    conn.commit()
-    conn.close()
-
+    kb = types.InlineKeyboardMarkup(row_width=2)
+    kb.add(types.InlineKeyboardButton("✅ قبول", callback_data=f"propose_accept_{m_id}"), types.InlineKeyboardButton("❌ رد", callback_data=f"propose_reject_{m_id}"))
+    bot.send_message(wife_id, "پیشنهاد جدید برای طرف مقابل ارسال شد.")
+    try: bot.send_message(husband_id, f"🤝 همسر مورد نظر با مهریه {new_dowry:,} طلا موافقت کرد.\nآیا قبول می‌کنید؟", reply_markup=kb)
+    except: pass
 
 @bot.callback_query_handler(func=lambda c: c.data == "relation_menu")
 def relation_menu(call):
     kb = types.InlineKeyboardMarkup(row_width=1)
-    kb.add(
-        types.InlineKeyboardButton("❤️ رابطه با پیشگیری (فقط +علاقه)", callback_data="relation_safe"),
-        types.InlineKeyboardButton("💕 رابطه بدون پیشگیری (شانس فرزند)", callback_data="relation_risk"),
-        types.InlineKeyboardButton("🔙 بازگشت", callback_data="menu_marriage")
-    )
+    kb.add(types.InlineKeyboardButton("❤️ رابطه با پیشگیری", callback_data="relation_safe"), types.InlineKeyboardButton("💕 رابطه بدون پیشگیری", callback_data="relation_risk"), types.InlineKeyboardButton("🔙 بازگشت", callback_data="menu_marriage"))
     bot.edit_message_text("نوع رابطه را انتخاب کنید:", call.message.chat.id, call.message.message_id, reply_markup=kb)
-
 
 @bot.callback_query_handler(func=lambda c: c.data in ["relation_safe", "relation_risk"])
 def do_relation(call):
     user_id = call.from_user.id
     spouse_id = get_spouse_id(user_id)
-    if not spouse_id:
-        return bot.answer_callback_query(call.id, "همسر نداری!", show_alert=True)
+    if not spouse_id: return bot.answer_callback_query(call.id, "همسر نداری!", show_alert=True)
 
     m = get_marriage(user_id)
-    love = m[8] or 50
-    new_love = min(100, love + random.randint(4, 9))
+    last_rel = m[9]
+    if last_rel:
+        try:
+            if (datetime.now() - datetime.fromisoformat(last_rel)).total_seconds() < 3600:
+                return bot.answer_callback_query(call.id, "⏳ باید ۱ ساعت از رابطه قبلی بگذرد!", show_alert=True)
+        except: pass
 
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
+    c.execute("SELECT COUNT(*) FROM children WHERE father_id=? AND mother_id=?", (m[1], m[2]))
+    child_count = c.fetchone()[0]
+
+    love = m[8] or 50
+    new_love = min(100, love + random.randint(4, 9))
     c.execute("UPDATE marriages SET love_level=?, last_relation=? WHERE id=?", (new_love, datetime.now().isoformat(), m[0]))
-    c.execute("UPDATE players SET last_relation=? WHERE user_id=?", (datetime.now().isoformat(), user_id))
-    c.execute("UPDATE players SET last_relation=? WHERE user_id=?", (datetime.now().isoformat(), spouse_id))
+    c.execute("UPDATE players SET last_relation=? WHERE user_id IN (?, ?)", (datetime.now().isoformat(), user_id, spouse_id))
 
     text = f"❤️ رابطه انجام شد!\nعلاقه: {love} → <b>{new_love}</b>"
 
-    # شانس بچه‌دار شدن
-    if call.data == "relation_risk" and new_love >= 55 and random.random() < 0.28:
+    if call.data == "relation_risk" and new_love >= 55 and child_count < 6 and random.random() < 0.28:
         gender = random.choice(["پسر", "دختر"])
         talent = random.choice(["نظامی", "اقتصادی", "دیپلماتیک", "علمی", "شجاع"])
-        father_id = m[1]
-        mother_id = m[2]
-        c.execute('''INSERT INTO children (father_id, mother_id, name, gender, birth_date, talent, custody) VALUES (?, ?, ?, ?, ?, ?, 'father')''',
-                  (father_id, mother_id, f"فرزند {gender}", gender, datetime.now().isoformat(), talent))
-        text += f"\n\n🎉 <b>فرزند جدید متولد شد!</b>\nجنسیت: {gender}\nاستعداد: {talent}\n(حضانت فعلاً با پدر است)"
+        c.execute('''INSERT INTO children (father_id, mother_id, name, gender, birth_date, talent, custody) VALUES (?, ?, ?, ?, ?, ?, 'mother')''', (m[1], m[2], f"فرزند {gender}", gender, datetime.now().isoformat(), talent))
+        text += f"\n\n🎉 <b>فرزند جدید متولد شد!</b>\nجنسیت: {gender}\nاستعداد: {talent}\n(تا ۷ سالگی با مادر است)"
 
     conn.commit()
     conn.close()
-
     bot.answer_callback_query(call.id, "رابطه ثبت شد")
     bot.send_message(call.message.chat.id, text)
-
     if random.random() < 0.3:
         events = ["همسرت امروز خیلی مهربان بود.", "یک بحث کوچک پیش آمد...", "شبی به یادماندنی داشتید."]
         bot.send_message(call.message.chat.id, f"🎲 {random.choice(events)}")
 
+@bot.callback_query_handler(func=lambda c: c.data == "my_children")
+def show_children(call):
+    user_id = call.from_user.id
+    m = get_marriage(user_id)
+    if not m: return bot.answer_callback_query(call.id, "همسر نداری!", show_alert=True)
+
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT name, gender, talent, birth_date FROM children WHERE father_id=? AND mother_id=?", (m[1], m[2]))
+    rows = c.fetchall()
+    conn.close()
+
+    if not rows:
+        return bot.edit_message_text("👶 شما هنوز فرزندی ندارید.", call.message.chat.id, call.message.message_id, reply_markup=types.InlineKeyboardMarkup().add(types.InlineKeyboardButton("🔙 بازگشت", callback_data="menu_marriage")))
+
+    text = "<b>👶 لیست فرزندان شما:</b>\n\n"
+    for r in rows:
+        age_days = (datetime.now() - datetime.fromisoformat(r[3])).days
+        age_years = age_days // 1 
+        custody = "مادر" if age_years < 7 else "پدر/مادر"
+        text += f"• {r[0]} ({r[1]}) | سن: {age_years} سال\n   استعداد: {r[2]} | حضانت: {custody}\n"
+
+    kb = types.InlineKeyboardMarkup().add(types.InlineKeyboardButton("🔙 بازگشت", callback_data="menu_marriage"))
+    bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=kb)
 
 @bot.callback_query_handler(func=lambda c: c.data == "divorce_menu")
 def divorce_menu(call):
-    kb = types.InlineKeyboardMarkup()
-    kb.add(
-        types.InlineKeyboardButton("بله، طلاق می‌خواهم", callback_data="confirm_divorce"),
-        types.InlineKeyboardButton("انصراف", callback_data="menu_marriage")
-    )
-    bot.send_message(call.message.chat.id, "⚠️ آیا مطمئن هستید؟\nبعد از طلاق، ۱ روز نمی‌توانید دوباره ازدواج کنید.", reply_markup=kb)
-
+    kb = types.InlineKeyboardMarkup(row_width=2)
+    kb.add(types.InlineKeyboardButton("بله، طلاق می‌خواهم", callback_data="confirm_divorce"), types.InlineKeyboardButton("انصراف", callback_data="menu_marriage"))
+    bot.send_message(call.message.chat.id, "⚠️ آیا مطمئن هستید؟\nبا طلاق، مرد باید مهریه را بپردازد.", reply_markup=kb)
 
 @bot.callback_query_handler(func=lambda c: c.data == "confirm_divorce")
 def confirm_divorce(call):
     user_id = call.from_user.id
     m = get_marriage(user_id)
     if not m: return
-
-    spouse_id = get_spouse_id(user_id)
+    husband_id, wife_id, dowry = m[1], m[2], m[6] or 0
+    
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("UPDATE marriages SET status='divorced' WHERE id=?", (m[0],))
-    c.execute("UPDATE players SET divorce_date=? WHERE user_id=?", (datetime.now().isoformat(), user_id))
-    if spouse_id:
-        c.execute("UPDATE players SET divorce_date=? WHERE user_id=?", (datetime.now().isoformat(), spouse_id))
+    c.execute("UPDATE players SET divorce_date=? WHERE user_id IN (?, ?)", (datetime.now().isoformat(), husband_id, wife_id))
     conn.commit()
     conn.close()
 
-    bot.edit_message_text("💔 طلاق ثبت شد. زمان عده: ۱ روز", call.message.chat.id, call.message.message_id)
-
-
-@bot.callback_query_handler(func=lambda c: c.data == "joint_command")
-def joint_command(call):
-    user_id = call.from_user.id
-    spouse_id = get_spouse_id(user_id)
-    if not spouse_id:
-        return bot.answer_callback_query(call.id, "همسر نداری!", show_alert=True)
-
-    kb = types.InlineKeyboardMarkup()
-    kb.add(types.InlineKeyboardButton("✅ تأیید حمله مشترک", callback_data=f"joint_accept_{user_id}"))
-    bot.send_message(call.message.chat.id, "درخواست فرمان مشترک ارسال شد. منتظر تأیید همسر بمانید.")
-    try:
-        bot.send_message(spouse_id, "⚔️ همسر شما درخواست <b>فرمان مشترک</b> کرده است.\nبا تأیید شما، نیروها ترکیب می‌شوند.", reply_markup=kb)
+    bot.edit_message_text(f"💔 طلاق ثبت شد.\nمرد باید {dowry:,} طلا مهریه بدهد.", call.message.chat.id, call.message.message_id)
+    try: bot.send_message(wife_id, f"💔 همسر شما طلاق داد.\nاو باید {dowry:,} طلا مهریه بدهد.")
     except: pass
 
+# ---------- سیستم پرداخت مهریه (+ و -) ----------
+def get_dowry_keyboard(amount, total_unpaid):
+    kb = types.InlineKeyboardMarkup(row_width=3)
+    btn_minus = types.InlineKeyboardButton("➖ 10k", callback_data=f"dowry_adjust_{amount}_minus")
+    btn_amount = types.InlineKeyboardButton(f"{amount:,} طلا", callback_data="dowry_noop")
+    btn_plus = types.InlineKeyboardButton("➕ 10k", callback_data=f"dowry_adjust_{amount}_plus")
+    kb.row(btn_minus, btn_amount, btn_plus)
+    kb.add(types.InlineKeyboardButton("✅ تایید و پرداخت", callback_data=f"dowry_confirm_{amount}"))
+    kb.add(types.InlineKeyboardButton("🔙 انصراف", callback_data="menu_marriage"))
+    return kb
+
+@bot.callback_query_handler(func=lambda c: c.data == "dowry_pay_menu")
+def dowry_pay_menu(call):
+    total_unpaid = get_unpaid_dowry(call.from_user.id)
+    if total_unpaid <= 0: return bot.answer_callback_query(call.id, "شما هیچ مهریه پرداخت نشده‌ای ندارید.", show_alert=True)
+    initial_amount = min(10000, total_unpaid)
+    text = f"💸 <b>پرداخت مهریه</b>\n\nکل بدهی شما: <b>{total_unpaid:,} طلا</b>\nمبلغ انتخابی برای پرداخت: <b>{initial_amount:,} طلا</b>\n\nبا دکمه‌های + و - مبلغ رو تنظیم کن."
+    bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=get_dowry_keyboard(initial_amount, total_unpaid))
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("dowry_adjust_"))
+def adjust_dowry(call):
+    parts = call.data.split("_")
+    current_amount = int(parts[2])
+    action = parts[3]
+    total_unpaid = get_unpaid_dowry(call.from_user.id)
+    
+    new_amount = current_amount + 10000 if action == "plus" else current_amount - 10000
+    new_amount = max(0, min(new_amount, total_unpaid))
+    
+    text = f"💸 <b>پرداخت مهریه</b>\n\nکل بدهی شما: <b>{total_unpaid:,} طلا</b>\nمبلغ انتخابی برای پرداخت: <b>{new_amount:,} طلا</b>\n\nبا دکمه‌های + و - مبلغ رو تنظیم کن."
+    bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=get_dowry_keyboard(new_amount, total_unpaid))
+
+@bot.callback_query_handler(func=lambda c: c.data == "dowry_noop")
+def dowry_noop(call): bot.answer_callback_query(call.id)
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("dowry_confirm_"))
+def confirm_dowry_payment(call):
+    amount_to_pay = int(call.data.split("_")[2])
+    user_id = call.from_user.id
+    player = get_player(user_id)
+    total_unpaid = get_unpaid_dowry(user_id)
+
+    if amount_to_pay <= 0: return bot.answer_callback_query(call.id, "مبلغ نامعتبر است.", show_alert=True)
+    if player["gold"] < amount_to_pay: return bot.answer_callback_query(call.id, f"❌ شما {amount_to_pay:,} طلا ندارید!", show_alert=True)
+
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("UPDATE players SET gold = gold - ? WHERE user_id=?", (amount_to_pay, user_id))
+
+    remaining_payment = amount_to_pay
+    c.execute("SELECT id, wife_id, dowry_gold FROM marriages WHERE husband_id=? AND status='divorced' AND dowry_paid=0 ORDER BY id ASC", (user_id,))
+    debts = c.fetchall()
+
+    for debt_id, wife_id, debt_amount in debts:
+        if remaining_payment <= 0: break
+        if remaining_payment >= debt_amount:
+            c.execute("UPDATE marriages SET dowry_paid=1, dowry_gold=0 WHERE id=?", (debt_id,))
+            c.execute("UPDATE players SET gold = gold + ? WHERE user_id=?", (debt_amount, wife_id))
+            remaining_payment -= debt_amount
+        else:
+            c.execute("UPDATE marriages SET dowry_gold = dowry_gold - ? WHERE id=?", (remaining_payment, debt_id))
+            c.execute("UPDATE players SET gold = gold + ? WHERE user_id=?", (remaining_payment, wife_id))
+            remaining_payment = 0
+
+    conn.commit()
+    conn.close()
+    bot.answer_callback_query(call.id, f"✅ مبلغ {amount_to_pay:,} طلا پرداخت شد!")
+    bot.delete_message(call.message.chat.id, call.message.message_id)
+    show_marriage(call.message.chat.id, user_id)
 
 # ============================================================
-# بخش ۱۱: سایر کالبک‌ها، قوانین و دیسپچر
+# بخش ۱۰: سایر کالبک‌ها و دیسپچر مرکزی
 # ============================================================
 @bot.callback_query_handler(func=lambda c: True)
 def other_callbacks(call):
     if call.data == "cancel":
-        try: bot.delete_message(call.message.chat.id, call.message.message_id)
-        except: pass
+        try: 
+            bot.delete_message(call.message.chat.id, call.message.message_id)
+        except: 
+            pass
     elif call.data == "marriage_rules":
         bot.answer_callback_query(call.id)
-        bot.send_message(call.message.chat.id, "<b>📜 قوانین ازدواج</b>\n\n• پیشنهاد ازدواج با ریپلای کردن و نوشتن کلمه «ازدواج»\n• بعد از طلاق فقط ۱ روز عده وجود دارد\n• اگر ۷ روز رابطه نداشته باشید، وضعیت بیوه می‌شوید\n• همسر دوم فقط با تحقیق «حرم‌سرای سلطنتی» و برای مردان")
+        bot.send_message(call.message.chat.id, "<b>📜 قوانین ازدواج</b>\n\n• عده ۱ روزه بعد از طلاق\n• فاصله ۱ ساعت بین هر رابطه\n• حداکثر ۶ فرزند\n• مهریه با توافق تعیین میشود\n• فرزندان زیر ۷ سال با مادر و بالای ۷ سال با پدر/مادر هستند.\n• هر ۲۴ ساعت، فرزندان ۱ سال بزرگتر میشوند.")
     else:
         bot.answer_callback_query(call.id, "⏳ این بخش به زودی...")
 
@@ -794,16 +763,18 @@ COMMAND_ROUTES = {
     "start": start_handler, 
     "menu": start_handler,
     "economy": lambda m: show_economy(m.chat.id, m.from_user.id),
-    "castle": lambda m: show_castle(m.chat.id, m.from_user.id),
-    "status": lambda m: show_status(m.chat.id, m.from_user.id),
-    "build": lambda m: send_build_menu(m.chat.id, m.from_user.id),
+    "castle": lambda m: show_economy(m.chat.id, m.from_user.id), # موقتا مثل اقتصاد
+    "status": lambda m: show_economy(m.chat.id, m.from_user.id), # موقتا مثل اقتصاد
+    "build": lambda m: show_build_menu(m.chat.id, m.from_user.id),
+    "upgrade": lambda m: show_upgrade_menu(m.chat.id, m.from_user.id),
     "marriage": lambda m: show_marriage(m.chat.id, m.from_user.id)
 }
 
 PERSIAN_ALIASES = {
     "استارت": "start", "شروع": "start", "منو": "menu", "منابع": "economy", 
     "اقتصاد": "economy", "قلعه": "castle", "قلعه من": "castle", "ازدواج": "marriage", 
-    "وضعیت": "status", "وضعیت من": "status", "ساخت": "build", "ساخت و ساز": "build"
+    "وضعیت": "status", "وضعیت من": "status", "ساخت": "build", "ساخت و ساز": "build",
+    "ارتقا": "upgrade", "ارتقا ساخت و ساز": "upgrade", "ارتقای ساخت و ساز": "upgrade"
 }
 
 @bot.message_handler(func=lambda m: m.text and not m.reply_to_message)
@@ -816,17 +787,7 @@ def dispatcher(message):
 
 
 # ============================================================
-# بخش ۱۲: اجرای نهایی
-# ============================================================
-if __name__ == "__main__":
-    init_db()
-    threading.Thread(target=run_flask, daemon=True).start()
-    print("🤖 Bot is running...")
-    bot.infinity_polling()
-
-
-# ============================================================
-# بخش ۱۲: اجرای نهایی (باید همیشه آخرین بخش فایل باشد)
+# بخش ۱۱: اجرای نهایی
 # ============================================================
 if __name__ == "__main__":
     init_db()
