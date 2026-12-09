@@ -1099,14 +1099,319 @@ def show_children(call):
         custody = "مادر" if age_years < 7 else "پدر/مادر"
         text += f"• {r[0]} ({r[1]}) | سن: {age_years} سال\n   استعداد: {r[2]} | حضانت: {custody}\n"
 
+# ============================================================
+# سیستم کامل ازدواج (پیشنهاد، مهریه، رابطه، فرزندان و طلاق)
+# ============================================================
+
+@bot.message_handler(func=lambda m: m.reply_to_message and m.text and m.text.strip().startswith("ازدواج"))
+def propose_by_reply(message):
+    user_id = message.from_user.id
+    target_id = message.reply_to_message.from_user.id
+
+    if user_id == target_id:
+        return bot.reply_to(message, "نمی‌تونی به خودت پیشنهاد بدی!")
+    if not can_marry_again(user_id):
+        return bot.reply_to(message, "❌ هنوز در زمان عده هستی (۱ روز بعد از طلاق).")
+    if get_pending_proposal(user_id):
+        return bot.reply_to(message, "❌ شما یک پیشنهاد در انتظار پاسخ دارید.")
+    if get_pending_proposal(target_id):
+        return bot.reply_to(message, "❌ طرف مقابل یک پیشنهاد در انتظار پاسخ دارد.")
+    if get_marriage(user_id) or get_marriage(target_id):
+        return bot.reply_to(message, "❌ یکی از طرفین متأهل است.")
+
+    unpaid = get_unpaid_dowry(user_id)
+    if unpaid > 0:
+        return bot.reply_to(message, f"❌ شما {unpaid:,} طلا مهریه پرداخت نشده دارید! ابتدا آن را پرداخت کنید.")
+
+    # اگر کاربر مستقیماً عدد نوشته بود (مثال: ازدواج 50000)
+    parts = message.text.strip().split()
+    if len(parts) > 1 and parts[1].isdigit():
+        dowry = int(parts[1])
+        send_marriage_proposal(user_id, target_id, dowry, message)
+        return
+
+    # در غیر این صورت منوی انتخاب مهریه را نشان بده
+    kb = types.InlineKeyboardMarkup(row_width=2)
+    amounts = [10000, 50000, 100000, 200000, 500000]
+    buttons = []
+    for amount in amounts:
+        buttons.append(types.InlineKeyboardButton(f"{amount:,} طلا", callback_data=f"dowry_select_{target_id}_{amount}"))
+    kb.add(*buttons)
+    kb.add(types.InlineKeyboardButton("✍️ مبلغ دلخواه", callback_data=f"dowry_custom_{target_id}"))
+
+    bot.reply_to(message, "💍 <b>لطفاً مبلغ مهریه را انتخاب کنید:</b>", reply_markup=kb)
+
+
+def send_marriage_proposal(user_id, target_id, dowry, message):
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("INSERT INTO marriages (husband_id, wife_id, status, proposal_date, love_level, dowry_gold) VALUES (?, ?, 'pending', ?, 40, ?)", (user_id, target_id, datetime.now().isoformat(), dowry))
+    marriage_id = c.lastrowid
+    conn.commit()
+    conn.close()
+
+    bot.reply_to(message, f"✅ پیشنهاد با مهریه {dowry:,} طلا ارسال شد.")
+    
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    kb.add(
+        types.InlineKeyboardButton("✅ قبول", callback_data=f"propose_accept_{marriage_id}"), 
+        types.InlineKeyboardButton("❌ رد", callback_data=f"propose_reject_{marriage_id}"),
+        types.InlineKeyboardButton("🤝 مذاکره", callback_data=f"propose_negotiate_{marriage_id}")
+    )
+    try: 
+        bot.send_message(target_id, f"💍 <b>پیشنهاد ازدواج جدید</b>\n\nمهریه پیشنهادی: <b>{dowry:,} طلا</b>\n\nآیا این پیشنهاد را می‌پذیرید؟", reply_markup=kb)
+    except: 
+        pass
+
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("dowry_select_"))
+def cb_dowry_select(call):
+    parts = call.data.split("_")
+    target_id = int(parts[2])
+    amount = int(parts[3])
+    user_id = call.from_user.id
+
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("INSERT INTO marriages (husband_id, wife_id, status, proposal_date, love_level, dowry_gold) VALUES (?, ?, 'pending', ?, 40, ?)", (user_id, target_id, datetime.now().isoformat(), amount))
+    marriage_id = c.lastrowid
+    conn.commit()
+    conn.close()
+
+    bot.edit_message_text(f"✅ پیشنهاد با مهریه {amount:,} طلا ارسال شد.", call.message.chat.id, call.message.message_id)
+    
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    kb.add(
+        types.InlineKeyboardButton("✅ قبول", callback_data=f"propose_accept_{marriage_id}"), 
+        types.InlineKeyboardButton("❌ رد", callback_data=f"propose_reject_{marriage_id}"),
+        types.InlineKeyboardButton("🤝 مذاکره", callback_data=f"propose_negotiate_{marriage_id}")
+    )
+    try: 
+        bot.send_message(target_id, f"💍 <b>پیشنهاد ازدواج جدید</b>\n\nمهریه پیشنهادی: <b>{amount:,} طلا</b>\n\nآیا این پیشنهاد را می‌پذیرید؟", reply_markup=kb)
+    except: 
+        pass
+
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("dowry_custom_"))
+def cb_dowry_custom(call):
+    target_id = int(call.data.split("_")[2])
+    msg = bot.send_message(call.message.chat.id, "✍️ لطفاً مبلغ مهریه را به عدد (طلا) بنویسید:", reply_markup=types.ForceReply())
+    bot.register_next_step_handler(msg, process_custom_dowry, target_id)
+    try:
+        bot.delete_message(call.message.chat.id, call.message.message_id)
+    except:
+        pass
+
+
+def process_custom_dowry(message, target_id):
+    if not message.text.isdigit():
+        return bot.reply_to(message, "❌ لطفاً فقط عدد بنویسید.")
+    
+    dowry = int(message.text)
+    user_id = message.from_user.id
+    
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("INSERT INTO marriages (husband_id, wife_id, status, proposal_date, love_level, dowry_gold) VALUES (?, ?, 'pending', ?, 40, ?)", (user_id, target_id, datetime.now().isoformat(), dowry))
+    marriage_id = c.lastrowid
+    conn.commit()
+    conn.close()
+
+    bot.reply_to(message, f"✅ پیشنهاد با مهریه {dowry:,} طلا ارسال شد.")
+    def send_marriage_proposal(proposer_id, target_id, dowry, original_message=None):
+    """پیشنهاد ازدواج را برای طرف مقابل ارسال می‌کند"""
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute(
+        "INSERT INTO marriages (husband_id, wife_id, status, proposal_date, love_level, dowry_gold) VALUES (?, ?, 'pending', ?, 40, ?)",
+        (proposer_id, target_id, datetime.now().isoformat(), dowry)
+    )
+    marriage_id = c.lastrowid
+    conn.commit()
+    conn.close()
+
+    if original_message:
+        bot.reply_to(original_message, f"✅ پیشنهاد با مهریه {dowry:,} طلا ارسال شد.")
+    else:
+        bot.send_message(proposer_id, f"✅ پیشنهاد با مهریه {dowry:,} طلا ارسال شد.")
+
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    kb.add(
+        types.InlineKeyboardButton("✅ قبول", callback_data=f"propose_accept_{marriage_id}"),
+        types.InlineKeyboardButton("❌ رد", callback_data=f"propose_reject_{marriage_id}"),
+        types.InlineKeyboardButton("🤝 مذاکره", callback_data=f"propose_negotiate_{marriage_id}")
+    )
+    try:
+        bot.send_message(
+            target_id,
+            f"💍 <b>پیشنهاد ازدواج جدید</b>\n\nمهریه پیشنهادی: <b>{dowry:,} طلا</b>\n\nآیا این پیشنهاد را می‌پذیرید؟",
+            reply_markup=kb
+        )
+    except:
+        pass
+
+
+def process_custom_dowry(message, target_id):
+    """پردازش مبلغ دلخواه مهریه"""
+    if not message.text or not message.text.strip().isdigit():
+        bot.reply_to(message, "❌ لطفاً فقط یک عدد معتبر بنویسید (مثلاً 75000).")
+        return
+
+    dowry = int(message.text.strip())
+    if dowry < 1000:
+        bot.reply_to(message, "❌ مهریه نمی‌تواند کمتر از ۱۰۰۰ طلا باشد.")
+        return
+
+    send_marriage_proposal(message.from_user.id, target_id, dowry, message)
+    
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    kb.add(
+        types.InlineKeyboardButton("✅ قبول", callback_data=f"propose_accept_{marriage_id}"), 
+        types.InlineKeyboardButton("❌ رد", callback_data=f"propose_reject_{marriage_id}"),
+        types.InlineKeyboardButton("🤝 مذاکره", callback_data=f"propose_negotiate_{marriage_id}")
+    )
+    try: 
+        bot.send_message(target_id, f"💍 <b>پیشنهاد ازدواج جدید</b>\n\nمهریه پیشنهادی: <b>{dowry:,} طلا</b>\n\nآیا این پیشنهاد را می‌پذیرید؟", reply_markup=kb)
+    except: 
+        pass
+
+
+@bot.callback_query_handler(func=lambda c: c.data.startswith("propose_"))
+def cb_propose(call):
+    action = call.data.split("_")[1]
+    m_id = int(call.data.split("_")[-1])
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT husband_id, wife_id, status, dowry_gold FROM marriages WHERE id=?", (m_id,))
+    row = c.fetchone()
+    
+    if not row or row[2] != 'pending': 
+        conn.close()
+        return bot.answer_callback_query(call.id, "این پیشنهاد منقضی شده است.", show_alert=True)
+        
+    husband_id, wife_id, _, dowry = row
+    user_id = call.from_user.id
+
+    if action == "accept":
+        if get_marriage(husband_id) or get_marriage(wife_id):
+            c.execute("UPDATE marriages SET status='cancelled' WHERE id=?", (m_id,))
+            conn.commit()
+            conn.close()
+            return bot.answer_callback_query(call.id, "یکی از طرفین قبلاً متأهل شده", show_alert=True)
+        c.execute("UPDATE marriages SET status='married', marriage_date=? WHERE id=?", (datetime.now().isoformat(), m_id))
+        conn.commit()
+        bot.edit_message_text("💍 ازدواج ثبت شد! 🎉", call.message.chat.id, call.message.message_id)
+        try: bot.send_message(husband_id, f"🎉 پیشنهاد شما قبول شد! شما با مهریه {dowry:,} طلا ازدواج کردید.")
+        except: pass
+    elif action == "reject":
+        c.execute("UPDATE marriages SET status='rejected' WHERE id=?", (m_id,))
+        conn.commit()
+        bot.edit_message_text("❌ پیشنهاد رد شد.", call.message.chat.id, call.message.message_id)
+        try: bot.send_message(husband_id, "❌ پیشنهاد ازدواج شما رد شد.")
+        except: pass
+    elif action == "negotiate":
+        bot.answer_callback_query(call.id)
+        msg = bot.send_message(wife_id, "🤝 لطفاً مبلغ مهریه جدید را به عدد (طلا) بنویسید:", reply_markup=types.ForceReply())
+        bot.register_next_step_handler(msg, process_negotiation, m_id, husband_id, wife_id)
+        return
+    conn.close()
+
+
+def process_negotiation(message, m_id, husband_id, wife_id):
+    if not message.text.isdigit(): return bot.reply_to(message, "❌ لطفاً فقط عدد بنویسید.")
+    new_dowry = int(message.text)
+    conn = sqlite3.connect(DB_PATH)
+    conn.execute("UPDATE marriages SET dowry_gold=? WHERE id=?", (new_dowry, m_id))
+    conn.commit()
+    conn.close()
+    
+    kb = types.InlineKeyboardMarkup(row_width=2)
+    kb.add(types.InlineKeyboardButton("✅ قبول", callback_data=f"propose_accept_{m_id}"), types.InlineKeyboardButton("❌ رد", callback_data=f"propose_reject_{m_id}"))
+    bot.send_message(wife_id, "پیشنهاد جدید برای طرف مقابل ارسال شد.")
+    try: bot.send_message(husband_id, f"🤝 همسر مورد نظر با مهریه {new_dowry:,} طلا موافقت کرد.\nآیا قبول می‌کنید؟", reply_markup=kb)
+    except: pass
+
+
+@bot.callback_query_handler(func=lambda c: c.data == "relation_menu")
+def relation_menu(call):
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    kb.add(types.InlineKeyboardButton("❤️ رابطه با پیشگیری", callback_data="relation_safe"), types.InlineKeyboardButton("💕 رابطه بدون پیشگیری", callback_data="relation_risk"), types.InlineKeyboardButton("🔙 بازگشت", callback_data="menu_marriage"))
+    bot.edit_message_text("نوع رابطه را انتخاب کنید:", call.message.chat.id, call.message.message_id, reply_markup=kb)
+
+
+@bot.callback_query_handler(func=lambda c: c.data in ["relation_safe", "relation_risk"])
+def do_relation(call):
+    user_id = call.from_user.id
+    spouse_id = get_spouse_id(user_id)
+    if not spouse_id: return bot.answer_callback_query(call.id, "همسر نداری!", show_alert=True)
+
+    m = get_marriage(user_id)
+    last_rel = m[9]
+    if last_rel:
+        try:
+            if (datetime.now() - datetime.fromisoformat(last_rel)).total_seconds() < 3600:
+                return bot.answer_callback_query(call.id, "⏳ باید ۱ ساعت از رابطه قبلی بگذرد!", show_alert=True)
+        except: pass
+
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT COUNT(*) FROM children WHERE father_id=? AND mother_id=?", (m[1], m[2]))
+    child_count = c.fetchone()[0]
+
+    love = m[8] or 50
+    new_love = min(100, love + random.randint(4, 9))
+    c.execute("UPDATE marriages SET love_level=?, last_relation=? WHERE id=?", (new_love, datetime.now().isoformat(), m[0]))
+    c.execute("UPDATE players SET last_relation=? WHERE user_id IN (?, ?)", (datetime.now().isoformat(), user_id, spouse_id))
+
+    text = f"❤️ رابطه انجام شد!\nعلاقه: {love} → <b>{new_love}</b>"
+
+    if call.data == "relation_risk" and new_love >= 55 and child_count < 6 and random.random() < 0.28:
+        gender = random.choice(["پسر", "دختر"])
+        talent = random.choice(["نظامی", "اقتصادی", "دیپلماتیک", "علمی", "شجاع"])
+        c.execute('''INSERT INTO children (father_id, mother_id, name, gender, birth_date, talent, custody) VALUES (?, ?, ?, ?, ?, ?, 'mother')''', (m[1], m[2], f"فرزند {gender}", gender, datetime.now().isoformat(), talent))
+        text += f"\n\n🎉 <b>فرزند جدید متولد شد!</b>\nجنسیت: {gender}\nاستعداد: {talent}\n(تا ۷ سالگی با مادر است)"
+
+    conn.commit()
+    conn.close()
+    bot.answer_callback_query(call.id, "رابطه ثبت شد")
+    bot.send_message(call.message.chat.id, text)
+    if random.random() < 0.3:
+        events = ["همسرت امروز خیلی مهربان بود.", "یک بحث کوچک پیش آمد...", "شبی به یادماندنی داشتید."]
+        bot.send_message(call.message.chat.id, f"🎲 {random.choice(events)}")
+
+
+@bot.callback_query_handler(func=lambda c: c.data == "my_children")
+def show_children(call):
+    user_id = call.from_user.id
+    m = get_marriage(user_id)
+    if not m: return bot.answer_callback_query(call.id, "همسر نداری!", show_alert=True)
+
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT name, gender, talent, birth_date FROM children WHERE father_id=? AND mother_id=?", (m[1], m[2]))
+    rows = c.fetchall()
+    conn.close()
+
+    if not rows:
+        return bot.edit_message_text("👶 شما هنوز فرزندی ندارید.", call.message.chat.id, call.message.message_id, reply_markup=types.InlineKeyboardMarkup().add(types.InlineKeyboardButton("🔙 بازگشت", callback_data="menu_marriage")))
+
+    text = "<b>👶 لیست فرزندان شما:</b>\n\n"
+    for r in rows:
+        age_days = (datetime.now() - datetime.fromisoformat(r[3])).days
+        age_years = age_days // 1 
+        custody = "مادر" if age_years < 7 else "پدر/مادر"
+        text += f"• {r[0]} ({r[1]}) | سن: {age_years} سال\n   استعداد: {r[2]} | حضانت: {custody}\n"
+
     kb = types.InlineKeyboardMarkup().add(types.InlineKeyboardButton("🔙 بازگشت", callback_data="menu_marriage"))
     bot.edit_message_text(text, call.message.chat.id, call.message.message_id, reply_markup=kb)
+
 
 @bot.callback_query_handler(func=lambda c: c.data == "divorce_menu")
 def divorce_menu(call):
     kb = types.InlineKeyboardMarkup(row_width=2)
     kb.add(types.InlineKeyboardButton("بله، طلاق می‌خواهم", callback_data="confirm_divorce"), types.InlineKeyboardButton("انصراف", callback_data="menu_marriage"))
     bot.send_message(call.message.chat.id, "⚠️ آیا مطمئن هستید؟\nبا طلاق، مرد باید مهریه را بپردازد.", reply_markup=kb)
+
 
 @bot.callback_query_handler(func=lambda c: c.data == "confirm_divorce")
 def confirm_divorce(call):
@@ -1199,6 +1504,47 @@ def confirm_dowry_payment(call):
 # ============================================================
 # بخش ۱۰: سایر کالبک‌ها و دیسپچر مرکزی
 # ============================================================
+
+# کالبک‌های مربوط به مبلغ دلخواه مهریه (باید قبل از other_callbacks باشند)
+@bot.callback_query_handler(func=lambda c: c.data.startswith("dowry_custom_"))
+def cb_dowry_custom(call):
+    target_id = int(call.data.split("_")[2])
+    msg = bot.send_message(call.message.chat.id, "✍️ لطفاً مبلغ مهریه را به عدد (طلا) بنویسید:", reply_markup=types.ForceReply())
+    bot.register_next_step_handler(msg, process_custom_dowry, target_id)
+    try:
+        bot.delete_message(call.message.chat.id, call.message.message_id)
+    except:
+        pass
+
+def process_custom_dowry(message, target_id):
+    if not message.text.isdigit():
+        return bot.reply_to(message, "❌ لطفاً فقط عدد بنویسید.")
+    
+    dowry = int(message.text)
+    user_id = message.from_user.id
+    
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("INSERT INTO marriages (husband_id, wife_id, status, proposal_date, love_level, dowry_gold) VALUES (?, ?, 'pending', ?, 40, ?)", (user_id, target_id, datetime.now().isoformat(), dowry))
+    marriage_id = c.lastrowid
+    conn.commit()
+    conn.close()
+
+    bot.reply_to(message, f"✅ پیشنهاد با مهریه {dowry:,} طلا ارسال شد.")
+    
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    kb.add(
+        types.InlineKeyboardButton("✅ قبول", callback_data=f"propose_accept_{marriage_id}"), 
+        types.InlineKeyboardButton("❌ رد", callback_data=f"propose_reject_{marriage_id}"),
+        types.InlineKeyboardButton("🤝 مذاکره", callback_data=f"propose_negotiate_{marriage_id}")
+    )
+    try: 
+        bot.send_message(target_id, f"💍 <b>پیشنهاد ازدواج جدید</b>\n\nمهریه پیشنهادی: <b>{dowry:,} طلا</b>\n\nآیا این پیشنهاد را می‌پذیرید؟", reply_markup=kb)
+    except: 
+        pass
+
+
+# سایر کال‌بک‌ها (باید همیشه آخرین کال‌بک باشد)
 @bot.callback_query_handler(func=lambda c: True)
 def other_callbacks(call):
     if call.data == "cancel":
@@ -1240,7 +1586,6 @@ def dispatcher(message):
 
     if key in COMMAND_ROUTES:
         COMMAND_ROUTES[key](message)
-
 
 # ============================================================
 # بخش ۱۱: اجرای نهایی
