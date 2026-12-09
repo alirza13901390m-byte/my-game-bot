@@ -1262,18 +1262,14 @@ def process_custom_dowry(message, target_id):
         bot.reply_to(message, "❌ مهریه نمی‌تواند کمتر از ۱۰۰۰ طلا باشد.")
         return
 
-    send_marriage_proposal(message.from_user.id, target_id, dowry, message)
+    def process_custom_dowry(message, target_id):
+    if not message.text.isdigit():
+        return bot.reply_to(message, "❌ لطفاً فقط عدد بنویسید.")
     
-    kb = types.InlineKeyboardMarkup(row_width=1)
-    kb.add(
-        types.InlineKeyboardButton("✅ قبول", callback_data=f"propose_accept_{marriage_id}"), 
-        types.InlineKeyboardButton("❌ رد", callback_data=f"propose_reject_{marriage_id}"),
-        types.InlineKeyboardButton("🤝 مذاکره", callback_data=f"propose_negotiate_{marriage_id}")
-    )
-    try: 
-        bot.send_message(target_id, f"💍 <b>پیشنهاد ازدواج جدید</b>\n\nمهریه پیشنهادی: <b>{dowry:,} طلا</b>\n\nآیا این پیشنهاد را می‌پذیرید؟", reply_markup=kb)
-    except: 
-        pass
+    dowry = int(message.text)
+    user_id = message.from_user.id
+    
+    send_marriage_proposal(user_id, target_id, dowry, message)
 
 
 @bot.callback_query_handler(func=lambda c: c.data.startswith("propose_"))
