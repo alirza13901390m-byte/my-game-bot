@@ -1063,40 +1063,73 @@ def relation_menu(call):
     kb = types.InlineKeyboardMarkup(row_width=1)
     kb.add(types.InlineKeyboardButton("❤️ رابطه با پیشگیری", callback_data="relation_safe"), types.InlineKeyboardButton("💕 رابطه بدون پیشگیری", callback_data="relation_risk"), types.InlineKeyboardButton("🔙 بازگشت", callback_data="menu_marriage"))
     bot.edit_message_text("نوع رابطه را انتخاب کنید:", call.message.chat.id, call.message.message_id, reply_markup=kb)
-@bot.callback_query_handler(func=lambda c: c.data in ["relation_safe", "relation_risk"])
-def do_relation(call):
-    user_id = call.from_user.id
-    spouse_id = get_spouse_id(user_id)
-    if not spouse_id: return bot.answer_callback_query(call.id, "همسر نداری!", show_alert=True)
-
-    m = get_marriage(user_id)
-    last_rel = m[9]
-    if last_rel:
-        try:
-            if (datetime.now() - datetime.fromisoformat(last_rel)).total_seconds() < 3600:
-                return bot.answer_callback_query(call.id, "⏳ باید ۱ ساعت از رابطه قبلی بگذرد!", show_alert=True)
-        except: pass
-
+@bot.callback_query_handler(func=lambda c: c.data.startswith("propose_"))
+def cb_propose(call):
+    action = call.data.split("_")[1]
+    m_id = int(call.data.split("_")[-1])
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
-    c.execute("SELECT COUNT(*) FROM children WHERE father_id=? AND mother_id=?", (m[1], m[2]))
-    child_count = c.fetchone()[0]
+    c.execute("SELECT husband_id, wife_id, status, dowry_gold FROM marriages WHERE id=?", (m_id,))
+    row = c.fetchone()
 
-    love = m[8] or 50
-    new_love = min(100, love + random.randint(4, 9))
-    c.execute("UPDATE marriages SET love_level=?, last_relation=? WHERE id=?", (new_love, datetime.now().isoformat(), m[0]))
-    c.execute("UPDATE players SET last_relation=? WHERE user_id IN (?, ?)", (datetime.now().isoformat(), user_id, spouse_id))
+    if not row or row[2] != 'pending':
+        conn.close()
+        return bot.answer_callback_query(call.id, "این پیشنهاد منقضی شده است.", show_alert=True)
 
-    text = f"❤️ رابطه انجام شد!\nعلاقه: {love} → <b>{new_love}</b>"
+    husband_id, wife_id, _, dowry = row
+    user_id = call.from_user.id
 
-    if call.data == "relation_risk" and new_love >= 55 and child_count < 6 and random.random() < 0.28:
-        gender = random.choice(["پسر", "دختر"])
-        talent = random.choice(["نظامی", "اقتصادی", "دیپلماتیک", "علمی", "شجاع"])
-        c.execute('''INSERT INTO children (father_id, mother_id, name, gender, birth_date, talent, custody) VALUES (?, ?, ?, ?, ?, ?, 'mother')''', (m[1], m[2], f"فرزند {gender}", gender, datetime.now().isoformat(), talent))
-        text += f"\n\n🎉 <b>فرزند جدید متولد شد!</b>\nجنسیت: {gender}\nاستعداد: {talent}\n(تا ۷ سالگی با مادر است)"
+    if action == "accept":
+        if get_marriage(husband_id) or get_marriage(wife_id):
+            c.execute("UPDATE marriages SET status='cancelled' WHERE id=?", (m_id,))
+            conn.commit()
+            conn.close()
+            return bot.answer_callback_query(call.id, "یکی از طرفین قبلاً متأهل شده", show_alert=True)
+        c.execute("UPDATE marriages SET status='married', marriage_date=? WHERE id=?", (datetime.now().isoformat(), m_id))
+        conn.commit()
+        bot.edit_message_text("💍 ازدواج ثبت شد! 🎉", call.message.chat.id, call.message.message_id)
+        try:
+            bot.send_message(husband_id, f"🎉 پیشنهاد شما قبول شد! شما با مهریه {dowry:,} طلا ازدواج کردید.")
+        except:
+            pass
 
+    elif action == "reject":
+        c.execute("UPDATE marriages SET status='rejected' WHERE id=?", (m_id,))
+        conn.commit()
+        bot.edit_message_text("❌ پیشنهاد رد شد.", call.message.chat.id, call.message.message_id)
+        try:
+            bot.send_message(husband_id, "❌ پیشنهاد ازدواج شما رد شد.")
+        except:
+            pass
+
+    elif action == "negotiate":
+        bot.answer_callback_query(call.id)
+        msg = bot.send_message(wife_id, "🤝 لطفاً مبلغ مهریه جدید را به عدد (طلا) بنویسید:", reply_markup=types.ForceReply())
+        bot.register_next_step_handler(msg, process_negotiation, m_id, husband_id, wife_id)
+        return
+
+    conn.close()
+
+
+def process_negotiation(message, m_id, husband_id, wife_id):
+    if not message.text.isdigit():
+        return bot.reply_to(message, "❌ لطفاً فقط عدد بنویسید.")
+    new_dowry = int(message.text)
+    conn = sqlite3.connect(DB_PATH)
+    conn.execute("UPDATE marriages SET dowry_gold=? WHERE id=?", (new_dowry, m_id))
     conn.commit()
     conn.close()
+
+    kb = types.InlineKeyboardMarkup(row_width=2)
+    kb.add(
+        types.InlineKeyboardButton("✅ قبول", callback_data=f"propose_accept_{m_id}"),
+        types.InlineKeyboardButton("❌ رد", callback_data=f"propose_reject_{m_id}")
+    )
+    bot.send_message(wife_id, "پیشنهاد جدید برای طرف مقابل ارسال شد.")
+    try:
+        bot.send_message(husband_id, f"🤝 همسر مورد نظر با مهریه {new_dowry:,} طلا موافقت کرد.\nآیا قبول می‌کنید؟", reply_markup=kb)
+    except:
+        pass
     bot.answer_callback_query(call.id, "رابطه ثبت شد")
     bot.send_message(call.message.chat.id, text)
     if random.random() < 0.3:
