@@ -986,7 +986,7 @@ def cb_propose(call):
     c.execute("SELECT husband_id, wife_id, status, dowry_gold FROM marriages WHERE id=?", (m_id,))
     row = c.fetchone()
 
-    if not row or row[2] != 'pending': 
+    if not row or row[2] != 'pending':
         conn.close()
         return bot.answer_callback_query(call.id, "این پیشنهاد منقضی شده است.", show_alert=True)
 
@@ -998,6 +998,31 @@ def cb_propose(call):
             c.execute("UPDATE marriages SET status='cancelled' WHERE id=?", (m_id,))
             conn.commit()
             conn.close()
+            return bot.answer_callback_query(call.id, "یکی از طرفین قبلاً متأهل شده", show_alert=True)
+        c.execute("UPDATE marriages SET status='married', marriage_date=? WHERE id=?", (datetime.now().isoformat(), m_id))
+        conn.commit()
+        bot.edit_message_text("💍 ازدواج ثبت شد! 🎉", call.message.chat.id, call.message.message_id)
+        try:
+            bot.send_message(husband_id, f"🎉 پیشنهاد شما قبول شد! شما با مهریه {dowry:,} طلا ازدواج کردید.")
+        except:
+            pass
+
+    elif action == "reject":
+        c.execute("UPDATE marriages SET status='rejected' WHERE id=?", (m_id,))
+        conn.commit()
+        bot.edit_message_text("❌ پیشنهاد رد شد.", call.message.chat.id, call.message.message_id)
+        try:
+            bot.send_message(husband_id, "❌ پیشنهاد ازدواج شما رد شد.")
+        except:
+            pass
+
+    elif action == "negotiate":
+        bot.answer_callback_query(call.id)
+        msg = bot.send_message(wife_id, "🤝 لطفاً مبلغ مهریه جدید را به عدد (طلا) بنویسید:", reply_markup=types.ForceReply())
+        bot.register_next_step_handler(msg, process_negotiation, m_id, husband_id, wife_id)
+        return
+
+    conn.close()
             return bot.answer_callback_query(call.id, "یکی از طرفین قبلاً متأهل شده", show_alert=True)
         c.execute("UPDATE marriages SET status='married', marriage_date=? WHERE id=?", (datetime.now().isoformat(), m_id))
         conn.commit()
