@@ -1007,7 +1007,7 @@ def cb_propose(call):
     elif action == "reject":
         c.execute("UPDATE marriages SET status='rejected' WHERE id=?", (m_id,))
         conn.commit()
-        bot.edit_message_text("❌ پیشنهاد رد شد.", call.message.chat.id, call.message.message_id)
+            bot.edit_message_text("❌ پیشنهاد رد شد.", call.message.chat.id, call.message.message_id)
         try: bot.send_message(husband_id, "❌ پیشنهاد ازدواج شما رد شد.")
         except: pass
     elif action == "negotiate":
@@ -1016,6 +1016,7 @@ def cb_propose(call):
         bot.register_next_step_handler(msg, process_negotiation, m_id, husband_id, wife_id)
         return
     conn.close()
+
 
 def process_negotiation(message, m_id, husband_id, wife_id):
     if not message.text.isdigit(): return bot.reply_to(message, "❌ لطفاً فقط عدد بنویسید.")
@@ -1031,12 +1032,12 @@ def process_negotiation(message, m_id, husband_id, wife_id):
     try: bot.send_message(husband_id, f"🤝 همسر مورد نظر با مهریه {new_dowry:,} طلا موافقت کرد.\nآیا قبول می‌کنید؟", reply_markup=kb)
     except: pass
 
+
 @bot.callback_query_handler(func=lambda c: c.data == "relation_menu")
 def relation_menu(call):
     kb = types.InlineKeyboardMarkup(row_width=1)
     kb.add(types.InlineKeyboardButton("❤️ رابطه با پیشگیری", callback_data="relation_safe"), types.InlineKeyboardButton("💕 رابطه بدون پیشگیری", callback_data="relation_risk"), types.InlineKeyboardButton("🔙 بازگشت", callback_data="menu_marriage"))
     bot.edit_message_text("نوع رابطه را انتخاب کنید:", call.message.chat.id, call.message.message_id, reply_markup=kb)
-
 @bot.callback_query_handler(func=lambda c: c.data in ["relation_safe", "relation_risk"])
 def do_relation(call):
     user_id = call.from_user.id
