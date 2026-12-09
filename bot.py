@@ -1101,9 +1101,8 @@ def show_children(call):
         text += f"• {r[0]} ({r[1]}) | سن: {age_years} سال\n   استعداد: {r[2]} | حضانت: {custody}\n"
 
 # ============================================================
-# سیستم کامل ازدواج (پیشنهاد، مهریه، رابطه، فرزندان و طلاق)
+# سیستم کامل ازدواج (پیشنهاد و مهریه)
 # ============================================================
-
 @bot.message_handler(func=lambda m: m.reply_to_message and m.text and m.text.strip().startswith("ازدواج"))
 def propose_by_reply(message):
     user_id = message.from_user.id
@@ -1150,6 +1149,19 @@ def send_marriage_proposal(user_id, target_id, dowry, message):
     marriage_id = c.lastrowid
     conn.commit()
     conn.close()
+
+    bot.reply_to(message, f"✅ پیشنهاد با مهریه {dowry:,} طلا ارسال شد.")
+    
+    kb = types.InlineKeyboardMarkup(row_width=1)
+    kb.add(
+        types.InlineKeyboardButton("✅ قبول", callback_data=f"propose_accept_{marriage_id}"), 
+        types.InlineKeyboardButton("❌ رد", callback_data=f"propose_reject_{marriage_id}"),
+        types.InlineKeyboardButton("🤝 مذاکره", callback_data=f"propose_negotiate_{marriage_id}")
+    )
+    try: 
+        bot.send_message(target_id, f"💍 <b>پیشنهاد ازدواج جدید</b>\n\nمهریه پیشنهادی: <b>{dowry:,} طلا</b>\n\nآیا این پیشنهاد را می‌پذیرید؟", reply_markup=kb)
+    except: 
+        pass
 
     bot.reply_to(message, f"✅ پیشنهاد با مهریه {dowry:,} طلا ارسال شد.")
     
