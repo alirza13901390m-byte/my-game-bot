@@ -25,7 +25,7 @@ def run_flask():
     app.run(host="0.0.0.0", port=port, threaded=True)
 TOKEN = os.environ.get("BOT_TOKEN", "YOUR_BOT_TOKEN_HERE")
 bot = telebot.TeleBot(TOKEN, parse_mode="HTML")
-DB_PATH = "shahan_pars.db"
+DB_PATH = "/data/shahan_pars.db"
 
 # ============================================================
 # بخش ۲: داده‌های بازی
@@ -1378,7 +1378,6 @@ def dispatcher(message):
 # بخش 11: اجرای نهایی
 # ============================================================
 if __name__ == "__main__":
-    threading.Thread(target=run_flask, daemon=True).start()
     init_db()
     print("🤖 Bot is running...")
     bot.infinity_polling()
