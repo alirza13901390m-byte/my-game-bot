@@ -988,18 +988,11 @@ def cb_noop(call):
 # بخش 8: کال‌بک‌های ارتش
 # ============================================================
 @bot.callback_query_handler(func=lambda c: c.data.startswith("army_"))
-def cb_army_all(call):
-    if not check_owner(call): return
-    parts = call.data.split("_")
-    action = parts[1]
+if action == "view":
+    complete_finished_trainings(call.from_user.id)
+    show_army_view(call.message.chat.id, call.from_user.id, call.message.message_id)
     
-    if action == "view":
-        complete_finished_trainings(call.from_user.id)
-        show_army_view(call.message.chat.id, call.from_user.id, call.message.message_id)
-        
-    elif action == "go":
-        mode = parts[2]
-        elif action == "go":
+elif action == "go":
     mode = parts[2]
     show_army_categories(call.message.chat.id, call.from_user.id, mode, call.message.message_id)
     
@@ -1017,6 +1010,48 @@ elif action == "trainamt":
     unit_id = parts[2]
     show_train_amounts(call.message.chat.id, call.from_user.id, unit_id, call.message.message_id)
     
+elif action == "train":
+    unit_id = parts[2]
+    amount = int(parts[3])
+    success, msg = start_training(call.from_user.id, unit_id, amount)
+    bot.answer_callback_query(call.id, msg, show_alert=True)
+    if success:
+        show_unit_detail(call.message.chat.id, call.from_user.id, "train", unit_id, call.message.message_id)
+        
+elif action == "trainmax":
+    unit_id = parts[2]
+    unit = ARMY_UNITS.get(unit_id)
+    if not unit: return
+    
+    player = get_player(call.from_user.id)
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("SELECT level FROM user_army WHERE user_id=? AND unit_id=?", (call.from_user.id, unit_id))
+    row = c.fetchone()
+    conn.close()
+    unit_level = row[0] if row else 1
+    one_cost = get_train_cost(unit_id, unit_level, 1)
+    limits = []
+    if one_cost["gold"] > 0: limits.append(player.get("gold", 0) // one_cost["gold"])
+    if one_cost["food"] > 0: limits.append(player.get("food", 0) // one_cost["food"])
+    if one_cost["iron"] > 0: limits.append(player.get("iron", 0) // one_cost["iron"])
+    if one_cost["wood"] > 0: limits.append(player.get("wood", 0) // one_cost["wood"])
+    max_amount = min(limits) if limits else 0
+    if max_amount <= 0:
+        return bot.answer_callback_query(call.id, "❌ منابع کافی برای حتی 1 واحد نیست", show_alert=True)
+    if max_amount > 100000:
+        max_amount = 100000
+    success, msg = start_training(call.from_user.id, unit_id, max_amount)
+    bot.answer_callback_query(call.id, msg, show_alert=True)
+    if success:
+        show_unit_detail(call.message.chat.id, call.from_user.id, "train", unit_id, call.message.message_id)
+        
+elif action == "do" and parts[2] == "upgrade":
+    unit_id = parts[3]
+    success, msg = upgrade_unit(call.from_user.id, unit_id)
+    bot.answer_callback_query(call.id, msg, show_alert=not success)
+    if success:
+        show_unit_detail(call.message.chat.id, call.from_user.id, "upgrade", unit_id, call.message.message_id)
 elif action == "train":
     unit_id = parts[2]
     amount = int(parts[3])
