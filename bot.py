@@ -733,7 +733,7 @@ def show_army_view(chat_id, user_id, msg_id=None):
     kb = types.InlineKeyboardMarkup()
     kb.add(types.InlineKeyboardButton("🔙 بازگشت", callback_data=f"menu_army_{user_id}"))
     
-        if msg_id:
+    if msg_id:
         try: bot.edit_message_text(text, chat_id, msg_id, reply_markup=kb)
         except Exception: bot.send_message(chat_id, text, reply_markup=kb)
     else: bot.send_message(chat_id, text, reply_markup=kb)
