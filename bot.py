@@ -999,34 +999,36 @@ def cb_army_all(call):
         
     elif action == "go":
         mode = parts[2]
-        show_army_categories(call.message.chat.id, call.from_user.id, mode, call.message.message_id)
+        elif action == "go":
+    mode = parts[2]
+    show_army_categories(call.message.chat.id, call.from_user.id, mode, call.message.message_id)
+    
+elif action == "cat":
+    mode = parts[2]
+    category = parts[3]
+    show_army_category(call.message.chat.id, call.from_user.id, mode, category, call.message.message_id)
+    
+elif action == "unit":
+    mode = parts[2]
+    unit_id = parts[3]
+    show_unit_detail(call.message.chat.id, call.from_user.id, mode, unit_id, call.message.message_id)
+    
+elif action == "trainamt":
+    unit_id = parts[2]
+    show_train_amounts(call.message.chat.id, call.from_user.id, unit_id, call.message.message_id)
+    
+elif action == "train":
+    unit_id = parts[2]
+    amount = int(parts[3])
+    success, msg = start_training(call.from_user.id, unit_id, amount)
+    bot.answer_callback_query(call.id, msg, show_alert=True)
+    if success:
+        show_unit_detail(call.message.chat.id, call.from_user.id, "train", unit_id, call.message.message_id)
         
-    elif action == "cat":
-        mode = parts[2]
-        category = parts[3]
-        show_army_category(call.message.chat.id, call.from_user.id, mode, category, call.message.message_id)
-        
-    elif action == "unit":
-        mode = parts[2]
-        unit_id = parts[3]
-        show_unit_detail(call.message.chat.id, call.from_user.id, mode, unit_id, call.message.message_id)
-        
-    elif action == "trainamt":
-        unit_id = parts[2]
-        show_train_amounts(call.message.chat.id, call.from_user.id, unit_id, call.message.message_id)
-        
-    elif action == "train":
-        unit_id = parts[2]
-        amount = int(parts[3])
-        success, msg = start_training(call.from_user.id, unit_id, amount)
-        bot.answer_callback_query(call.id, msg, show_alert=True)
-        if success:
-            show_unit_detail(call.message.chat.id, call.from_user.id, "train", unit_id, call.message.message_id)
-            
-    elif action == "trainmax":
-        unit_id = parts[2]
-        unit = ARMY_UNITS.get(unit_id)
-        if not unit: return
+elif action == "trainmax":
+    unit_id = parts[2]
+    unit = ARMY_UNITS.get(unit_id)
+    if not unit: return
         player = get_player(call.from_user.id)
         conn = sqlite3.connect(DB_PATH)
         c = conn.cursor()
