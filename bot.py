@@ -1113,16 +1113,17 @@ def process_woman_dowry(message, m_id, target_id):
     conn.commit()
     conn.close()
     
-        bot.reply_to(message, "✅ مهریه ثبت شد. منتظر تایید نهایی مرد باشید.")
+    bot.reply_to(message, "✅ مهریه ثبت شد. منتظر تایید نهایی مرد باشید.")
     
     kb = types.InlineKeyboardMarkup(row_width=2)
     kb.add(
         types.InlineKeyboardButton("✅ موافقم و ازدواج", callback_data=f"propose_confirm_{m_id}_{husband_id}"),
         types.InlineKeyboardButton("❌ انصراف", callback_data=f"propose_reject_{m_id}_{husband_id}")
     )
-    try: bot.send_message(husband_id, f"💍 <b>طرف مقابل قبول کرد!</b>\nمهریه تعیین شده: <b>{dowry:,} طلا</b>\nآیا موافقی؟", reply_markup=kb)
-    except Exception: pass
-
+    try: 
+        bot.send_message(husband_id, f"💍 <b>طرف مقابل قبول کرد!</b>\nمهریه تعیین شده: <b>{dowry:,} طلا</b>\nآیا موافقی؟", reply_markup=kb)
+    except Exception: 
+        pass
 @bot.callback_query_handler(func=lambda c: c.data.startswith("propose_confirm_"))
 def cb_propose_confirm_man(call):
     if not check_owner(call): return
